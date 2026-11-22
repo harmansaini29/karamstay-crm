@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { BiometricSettingToggle } from '../../components/BiometricSettingToggle';
+import { BrandLogo } from '../../components/BrandLogo';
 
 interface TenantProfile {
   id: number;
@@ -238,6 +239,26 @@ export const TenantProfileScreen: React.FC = () => {
             Log Out Account
           </Text>
         </TouchableOpacity>
+
+        {/* Brand Footer */}
+        <View style={{ alignItems: 'center', marginTop: space.xl, marginBottom: space.lg }}>
+          <BrandLogo variant="badge" size={44} badgeShape="squircle" showTagline={false} />
+          <Text
+            style={{
+              color: colors.primary,
+              fontSize: 9.5,
+              fontWeight: '700',
+              letterSpacing: 2,
+              textTransform: 'uppercase',
+              marginTop: space.sm,
+            }}
+          >
+            Where every bed has a story
+          </Text>
+          <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4, opacity: 0.7 }}>
+            KaramStay • Resident Portal
+          </Text>
+        </View>
       </ScrollView>
     
       </ResponsiveContainer>

@@ -21,6 +21,8 @@ import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BiometricPromptCard } from '../../components/BiometricPromptCard';
+import { VideoSplashIntro } from '../../components/VideoSplashIntro';
+import { BrandLogo } from '../../components/BrandLogo';
 import {
   checkBiometricSupport,
   getBiometricSession,
@@ -30,218 +32,6 @@ import {
 } from '../../utils/biometrics';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-// ─── Animated Landing Intro ───────────────────────────────────────────────────
-// Purely additive — does not touch any auth logic below.
-// Uses React Native's built-in Animated API with useNativeDriver:true for
-// 60fps GPU-composited animations without installing new dependencies.
-
-interface LandingIntroProps {
-  onComplete: () => void;
-}
-
-const LandingIntro: React.FC<LandingIntroProps> = ({ onComplete }) => {
-  // Hero scale: 0.88 → 1.0
-  const heroScale = useRef(new Animated.Value(0.88)).current;
-  // Logo opacity: 0 → 1
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  // Slogan opacity: 0 → 1 (staggered after logo)
-  const sloganOpacity = useRef(new Animated.Value(0)).current;
-  // Divider width: 0 → 48 (staggered)
-  const dividerWidth = useRef(new Animated.Value(0)).current;
-  // CTA opacity: 0 → 1
-  const ctaOpacity = useRef(new Animated.Value(0)).current;
-  // Overlay exit: slides up + fades out on dismiss
-  const overlayTranslateY = useRef(new Animated.Value(0)).current;
-  const overlayOpacity = useRef(new Animated.Value(1)).current;
-
-  const dismissIntro = () => {
-    Animated.parallel([
-      Animated.timing(overlayTranslateY, {
-        toValue: -SCREEN_HEIGHT,
-        duration: 520,
-        useNativeDriver: true,
-      }),
-      Animated.timing(overlayOpacity, {
-        toValue: 0,
-        duration: 420,
-        useNativeDriver: true,
-      }),
-    ]).start(() => onComplete());
-  };
-
-  useEffect(() => {
-    // Sequence: hero scales up + logo fades in → divider expands → slogan fades in → CTA fades in
-    Animated.sequence([
-      // Phase 1: hero entrance (300ms)
-      Animated.parallel([
-        Animated.spring(heroScale, {
-          toValue: 1.0,
-          tension: 60,
-          friction: 9,
-          useNativeDriver: true,
-        }),
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]),
-      // Phase 2: divider expands (250ms after logo)
-      Animated.timing(dividerWidth, {
-        toValue: 48,
-        duration: 350,
-        useNativeDriver: false, // width cannot use native driver
-      }),
-      // Phase 3: slogan fades in (400ms)
-      Animated.timing(sloganOpacity, {
-        toValue: 1,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-      // Phase 4: CTA fades in (300ms)
-      Animated.timing(ctaOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    // Auto-advance after 2.2s
-    const timer = setTimeout(dismissIntro, 2200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <Animated.View
-      style={[
-        StyleSheet.absoluteFill,
-        introStyles.overlay,
-        {
-          transform: [{ translateY: overlayTranslateY }],
-          opacity: overlayOpacity,
-        },
-      ]}
-    >
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
-      {/* Gradient background via layered Views — no external gradient dep needed */}
-      <View style={introStyles.gradientTop} />
-      <View style={introStyles.gradientMid} />
-      <View style={introStyles.gradientBottom} />
-
-      {/* Hero content */}
-      <Animated.View
-        style={[
-          introStyles.heroContent,
-          {
-            transform: [{ scale: heroScale }],
-            opacity: logoOpacity,
-          },
-        ]}
-      >
-        {/* Wordmark */}
-        <Text style={introStyles.wordmark}>KaramStay</Text>
-
-        {/* Animated hairline divider */}
-        <Animated.View style={[introStyles.divider, { width: dividerWidth }]} />
-
-        {/* Slogan */}
-        <Animated.Text style={[introStyles.slogan, { opacity: sloganOpacity }]}>
-          WHERE EVERY BED{'\n'}HAS ITS STORY
-        </Animated.Text>
-      </Animated.View>
-
-      {/* Get Started CTA */}
-      <Animated.View style={[introStyles.ctaContainer, { opacity: ctaOpacity }]}>
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={dismissIntro}
-          style={introStyles.ctaButton}
-        >
-          <Text style={introStyles.ctaText}>Get Started</Text>
-          <Ionicons name="arrow-forward" size={16} color="rgba(255,255,255,0.9)" style={{ marginLeft: 8 }} />
-        </TouchableOpacity>
-      </Animated.View>
-    </Animated.View>
-  );
-};
-
-const introStyles = StyleSheet.create({
-  overlay: {
-    zIndex: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Layered pseudo-gradient: rose-gold → peach → cream
-  gradientTop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#FF385C',
-    opacity: 0.92,
-  },
-  gradientMid: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#FFCBA4',
-    opacity: 0.55,
-    top: '30%',
-  },
-  gradientBottom: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#FFF8F5',
-    opacity: 0.35,
-    top: '60%',
-  },
-  heroContent: {
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  wordmark: {
-    fontSize: 46,
-    fontWeight: '300',
-    letterSpacing: 1.5,
-    color: '#FFFFFF',
-    fontStyle: 'italic',
-    textShadowColor: 'rgba(0,0,0,0.12)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
-    marginBottom: 16,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.6)',
-    marginBottom: 16,
-  },
-  slogan: {
-    fontSize: 11,
-    letterSpacing: 3.5,
-    color: 'rgba(255,255,255,0.88)',
-    textAlign: 'center',
-    fontWeight: '500',
-    lineHeight: 20,
-    textTransform: 'uppercase',
-  },
-  ctaContainer: {
-    position: 'absolute',
-    bottom: 72,
-    alignSelf: 'center',
-  },
-  ctaButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 30,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.6)',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  ctaText: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-});
 
 // ─── Login Screen ─────────────────────────────────────────────────────────────
 
@@ -359,25 +149,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  // Form card slides up after intro exits
-  const formSlideAnim = useRef(new Animated.Value(30)).current;
-  const formOpacityAnim = useRef(new Animated.Value(0)).current;
-
   const handleIntroComplete = () => {
     setShowIntro(false);
-    // Micro entrance for the login form
-    Animated.parallel([
-      Animated.timing(formSlideAnim, {
-        toValue: 0,
-        duration: 380,
-        useNativeDriver: true,
-      }),
-      Animated.timing(formOpacityAnim, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
   };
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
@@ -452,8 +225,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {/* ── Animated Intro Overlay ─────────────────────────────────────────── */}
-      {showIntro && <LandingIntro onComplete={handleIntroComplete} />}
+      {/* ── Video Splash Intro Overlay ─────────────────────────────────────── */}
+      {showIntro && <VideoSplashIntro onComplete={handleIntroComplete} />}
 
       {/* ── Login Form (animates in after intro exits) ─────────────────────── */}
       <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -473,35 +246,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 onDismiss={() => setToastVisible(false)}
               />
 
-              <Animated.View
-                style={{
-                  transform: [{ translateY: formSlideAnim }],
-                  opacity: formOpacityAnim,
-                }}
-              >
+              <View>
                 {/* Logo / Header */}
                 <View style={styles.header}>
-                  {/* Elevated icon badge */}
-                  <View
-                    style={[
-                      styles.iconCircle,
-                      {
-                        backgroundColor: colors.primary + '15',
-                        shadowColor: colors.primary,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.2,
-                        shadowRadius: 12,
-                        elevation: 4,
-                      },
-                    ]}
-                  >
-                    <Ionicons name="home" size={40} color={colors.primary} />
-                  </View>
+                  <BrandLogo
+                    variant="badge"
+                    size={84}
+                    badgeShape="squircle"
+                    showTagline={false}
+                    style={{ marginBottom: 16 }}
+                  />
                   <Text style={[styles.title, { color: colors.text, fontSize: font.h1.fontSize }]}>
                     KaramStay
                   </Text>
                   <Text style={[styles.sloganSmall, { color: colors.primary }]}>
-                    WHERE EVERY BED HAS ITS STORY
+                    WHERE EVERY BED HAS A STORY
                   </Text>
                   <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.body.fontSize }]}>
                     Enterprise rental management platform
@@ -745,7 +504,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                     />
                   </Card>
                 ) : null}
-              </Animated.View>
+              </View>
             </ScrollView>
           </KeyboardAvoidingView>
         </ResponsiveContainer>
