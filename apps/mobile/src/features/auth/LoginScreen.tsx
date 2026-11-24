@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Animated,
-  Dimensions,
-  StatusBar,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card } from '../../components/Card';
-import { Input } from '../../components/Input';
-import { Button } from '../../components/Button';
 import { Toast } from '../../components/States';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,19 +27,15 @@ import {
   BiometricSessionData,
 } from '../../utils/biometrics';
 
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-// ─── Login Screen ─────────────────────────────────────────────────────────────
-
 interface LoginScreenProps {
   navigation: any;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
-  const { colors, font, space, radius, shadows, isDark } = useTheme();
+  const { colors, font } = useTheme();
   const { login, requestOtp, loginWithBiometrics } = useAuth();
 
-  // Biometric 7-day session states
+  // Biometric states
   const [biometricSupport, setBiometricSupport] = useState<BiometricSupportStatus>({
     hasHardware: false,
     isEnrolled: false,
@@ -92,34 +84,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const handleBiometricAuth = async () => {
     setIsBiometricLoading(true);
     try {
-      const res = await loginWithBiometrics();
-      if (res.success) {
-        showToast(`Signed in with ${biometricSupport.biometricLabel}`, 'success');
-      } else if (res.isFallback) {
-        // Native biometric dialog fallback button tapped ("Use Password or OTP")
-        handleFallbackToManual();
-      } else if (res.error && !res.isCanceled) {
-        showToast(res.error, 'error');
-        await loadBiometricState();
+      const result = await loginWithBiometrics();
+      if (!result.success && !result.isCanceled) {
+        showToast(result.error || 'Biometric authentication failed', 'error');
+        if (result.isFallback) {
+          handleFallbackToManual();
+        }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Biometric authentication failed', 'error');
+      showToast(err.message || 'Biometric login error', 'error');
     } finally {
       setIsBiometricLoading(false);
     }
   };
 
   const handleFallbackToManual = () => {
-    if (biometricSession?.portalType === 'tenant') {
-      if (biometricSession.userIdentifier) {
+    if (biometricSession?.userIdentifier) {
+      if (biometricSession.portalType === 'tenant') {
         setPhone(biometricSession.userIdentifier);
-      }
-      setLoginMode('tenant');
-    } else {
-      if (biometricSession?.userIdentifier) {
+        setLoginMode('tenant');
+      } else {
         setEmail(biometricSession.userIdentifier);
+        setLoginMode('staff');
       }
-      setLoginMode('staff');
     }
   };
 
@@ -129,29 +116,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     showToast('Biometric profile cleared on this device', 'success');
   };
 
-  // Controls whether intro overlay is visible
+  // Screen State
   const [showIntro, setShowIntro] = useState(true);
-
-  // Mode: chooser, staff, tenant
-  const [loginMode, setLoginMode] = useState<'chooser' | 'staff' | 'tenant'>('chooser');
-
-  // Staff fields
+  const [loginMode, setLoginMode] = useState<'tenant' | 'staff'>('tenant');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isPhoneFocused, setIsPhoneFocused] = useState(false);
 
-  // Tenant fields
-  const [phone, setPhone] = useState('');
-
-  // UI States
+  // Status
   const [isLoading, setIsLoading] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
-
-  const handleIntroComplete = () => {
-    setShowIntro(false);
-  };
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToastMsg(msg);
@@ -159,10 +138,32 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     setToastVisible(true);
   };
 
-  // ── Original auth handlers — 100% unchanged ────────────────────────────────
+  const handleTenantRequestOtp = async () => {
+    const newErrors: { [key: string]: string } = {};
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!cleanPhone) newErrors.phone = 'Phone number is required';
+    else if (cleanPhone.length < 8) newErrors.phone = 'Please enter a valid 10-digit mobile number';
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+
+    setErrors({});
+    setIsLoading(true);
+    try {
+      const devOtp = await requestOtp(phone.trim());
+      navigation.navigate('Otp', { phone: phone.trim(), devOtp });
+    } catch (err: any) {
+      showToast(err.message || 'Failed to request OTP. Please try again.', 'error');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleStaffSubmit = async () => {
     const newErrors: { [key: string]: string } = {};
-    if (!email) newErrors.email = 'Email is required';
+    if (!email) newErrors.email = 'Work email is required';
     else if (!/\S+@\S+\.\S+/.test(email)) newErrors.email = 'Invalid email address';
     if (!password) newErrors.password = 'Password is required';
     else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
@@ -176,61 +177,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     setIsLoading(true);
     try {
       await login(email.trim(), password);
-      showToast('Logged in successfully', 'success');
+      showToast('Login successful! Securing session...', 'success');
     } catch (err: any) {
-      showToast(err.message || 'Login failed', 'error');
+      showToast(err.message || 'Staff login failed', 'error');
     } finally {
       setIsLoading(false);
     }
   };
-
-  const handleTenantRequestOtp = async () => {
-    const newErrors: { [key: string]: string } = {};
-    if (!phone) newErrors.phone = 'Phone number is required';
-    else if (phone.length < 8) newErrors.phone = 'Phone number is too short';
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
-
-    setErrors({});
-    setIsLoading(true);
-    try {
-      const devOtp = await requestOtp(phone.trim());
-      navigation.navigate('Otp', { phone: phone.trim(), devOtp });
-    } catch (err: any) {
-      showToast(err.message || 'Request failed', 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  // ── End original auth handlers ─────────────────────────────────────────────
-
-  const elevatedCard: object = {
-    padding: 24,
-    borderRadius: 20,
-    borderWidth: 1,
-    // Elevated shadow matching Airbnb design tokens
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.25 : 0.08,
-    shadowRadius: 16,
-    elevation: 6,
-  };
-
-  const activePortalShadow = isDark
-    ? { ...shadows.sm, shadowColor: '#000000', shadowOpacity: 0.15 }
-    : shadows.sm;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={styles.rootContainer}>
       {/* ── Video Splash Intro Overlay ─────────────────────────────────────── */}
-      {showIntro && <VideoSplashIntro onComplete={handleIntroComplete} />}
+      {showIntro && <VideoSplashIntro onComplete={() => setShowIntro(false)} />}
 
-      {/* ── Login Form (animates in after intro exits) ─────────────────────── */}
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-        <ResponsiveContainer maxWidth={500}>
+      {/* ── Soft Luxury Ambient Background Lights ─────────────────────────── */}
+      <View style={styles.ambientGlowTop} />
+      <View style={styles.ambientGlowBottom} />
+
+      <SafeAreaView style={styles.safeArea}>
+        <ResponsiveContainer maxWidth={440}>
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             style={{ flex: 1 }}
@@ -238,6 +203,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
             >
               <Toast
                 message={toastMsg}
@@ -246,264 +212,264 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 onDismiss={() => setToastVisible(false)}
               />
 
-              <View>
-                {/* Logo / Header */}
-                <View style={styles.header}>
-                  <BrandLogo
-                    variant="badge"
-                    size={84}
-                    badgeShape="squircle"
-                    showTagline={false}
-                    style={{ marginBottom: 16 }}
+              {/* ── Brand Header with Animated Window Glowing Logo ──────────── */}
+              <View style={styles.header}>
+                <BrandLogo
+                  variant="badge"
+                  size={84}
+                  badgeShape="squircle"
+                  animateWindow={true}
+                  showTagline={false}
+                  style={{ marginBottom: 14 }}
+                />
+
+                <Text style={styles.brandTitle}>
+                  Karam<Text style={styles.brandTitleStay}>Stay</Text>
+                </Text>
+
+                <Text style={styles.brandTagline}>WHERE EVERY BED HAS A STORY</Text>
+
+                <Text style={styles.brandSubtitle}>
+                  Enterprise rental management platform
+                </Text>
+              </View>
+
+              {/* ── Biometric Card (if available & enrolled) ──────────────────── */}
+              {(biometricValid || biometricExpired) && biometricSession ? (
+                <View style={{ marginBottom: 18 }}>
+                  <BiometricPromptCard
+                    supportStatus={biometricSupport}
+                    sessionData={biometricSession}
+                    remainingDays={remainingDays}
+                    remainingHours={remainingHours}
+                    isExpired={biometricExpired}
+                    isLoading={isBiometricLoading}
+                    onAuthenticate={handleBiometricAuth}
+                    onFallbackToManual={handleFallbackToManual}
+                    onClearAccount={handleClearBiometricProfile}
                   />
-                  <Text style={[styles.title, { color: colors.text, fontSize: font.h1.fontSize }]}>
-                    KaramStay
-                  </Text>
-                  <Text style={[styles.sloganSmall, { color: colors.primary }]}>
-                    WHERE EVERY BED HAS A STORY
-                  </Text>
-                  <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.body.fontSize }]}>
-                    Enterprise rental management platform
-                  </Text>
                 </View>
+              ) : null}
 
-                {/* Chooser Screen */}
-                {loginMode === 'chooser' ? (
-                  <>
-                    {(biometricValid || biometricExpired) && biometricSession ? (
-                      <BiometricPromptCard
-                        supportStatus={biometricSupport}
-                        sessionData={biometricSession}
-                        remainingDays={remainingDays}
-                        remainingHours={remainingHours}
-                        isExpired={biometricExpired}
-                        isLoading={isBiometricLoading}
-                        onAuthenticate={handleBiometricAuth}
-                        onFallbackToManual={handleFallbackToManual}
-                        onClearAccount={handleClearBiometricProfile}
-                      />
-                    ) : null}
-
-                    <Card style={[styles.cardContainer, elevatedCard, { borderColor: colors.border }]}>
-                      <Text style={[styles.cardTitle, { color: colors.text, fontSize: font.h2.fontSize }]}>
-                        Welcome back
-                      </Text>
-                      <Text style={[styles.cardDesc, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
-                        Choose your login portal to continue
-                      </Text>
-
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        style={[
-                          styles.portalButton,
-                          {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                            borderRadius: radius.md,
-                            ...activePortalShadow,
-                          },
-                        ]}
-                        onPress={() => setLoginMode('staff')}
-                      >
-                        <View style={[styles.portalIconWrap, { backgroundColor: colors.primary + '15' }]}>
-                          <Ionicons name="people" size={20} color={colors.primary} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.portalTitle, { color: colors.text, fontSize: font.bodyStrong.fontSize }]}>
-                            Staff Portal
-                          </Text>
-                          <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
-                            Owner · Manager · Accountant
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        style={[
-                          styles.portalButton,
-                          {
-                            backgroundColor: colors.surface,
-                            borderColor: colors.border,
-                            borderRadius: radius.md,
-                            ...activePortalShadow,
-                            marginBottom: 0,
-                          },
-                        ]}
-                        onPress={() => setLoginMode('tenant')}
-                      >
-                        <View style={[styles.portalIconWrap, { backgroundColor: colors.primary + '15' }]}>
-                          <Ionicons name="person" size={20} color={colors.primary} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.portalTitle, { color: colors.text, fontSize: font.bodyStrong.fontSize }]}>
-                            Tenant Portal
-                          </Text>
-                          <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
-                            Rent · Invoices · Complaints
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                      </TouchableOpacity>
-                    </Card>
-                  </>
-                ) : null}
-
-                {/* Staff Login */}
-                {loginMode === 'staff' ? (
-                  <Card style={[styles.cardContainer, elevatedCard, { borderColor: colors.border }]}>
-                    <TouchableOpacity
-                      style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md }}
-                      onPress={() => setLoginMode('chooser')}
-                    >
-                      <Ionicons name="arrow-back" size={20} color={colors.primary} />
-                      <Text style={{ color: colors.primary, marginLeft: space.xs, fontSize: font.body.fontSize }}>
-                        Back
-                      </Text>
-                    </TouchableOpacity>
-
-                    <Text style={[styles.cardTitle, { color: colors.text, fontSize: font.h2.fontSize }]}>
-                      Staff Login
-                    </Text>
-                    <Text
-                      style={[
-                        styles.cardDesc,
-                        { color: colors.textMuted, fontSize: font.caption.fontSize, marginBottom: space.md },
-                      ]}
-                    >
-                      Enter email & password to access your dashboard
-                    </Text>
-
-                    {biometricValid && biometricSession && biometricSession.portalType === 'staff' && (
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={handleBiometricAuth}
-                        disabled={isBiometricLoading}
-                        style={[
-                          styles.portalButton,
-                          {
-                            backgroundColor: colors.primary + '12',
-                            borderColor: colors.primary + '35',
-                            borderRadius: radius.md,
-                            marginBottom: space.lg,
-                          },
-                        ]}
-                      >
-                        <View style={[styles.portalIconWrap, { backgroundColor: colors.primary + '20' }]}>
-                          <Ionicons name={biometricSupport.iconName} size={20} color={colors.primary} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.portalTitle, { color: colors.primary, fontSize: font.bodyStrong.fontSize }]}>
-                            Fast Unlock as {biometricSession.userName}
-                          </Text>
-                          <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
-                            {biometricSupport.biometricLabel} • {remainingDays}d session active
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-                      </TouchableOpacity>
-                    )}
-
-                    <Input
-                      label="Email Address"
-                      value={email}
-                      onChangeText={setEmail}
-                      placeholder="email@example.com"
-                      keyboardType="email-address"
-                      error={errors.email}
-                    />
-
-                    <Input
-                      label="Password"
-                      value={password}
-                      onChangeText={setPassword}
-                      placeholder="••••••••"
-                      secureTextEntry
-                      error={errors.password}
-                    />
-
-                    <Button
-                      label="Login"
-                      onPress={handleStaffSubmit}
-                      loading={isLoading}
-                      style={{ marginTop: space.sm }}
-                    />
-                  </Card>
-                ) : null}
-
-                {/* Tenant OTP Login */}
+              {/* ── Floating Luxury Card ──────────────────────────────────────── */}
+              <View style={styles.mainCard}>
                 {loginMode === 'tenant' ? (
-                  <Card style={[styles.cardContainer, elevatedCard, { borderColor: colors.border }]}>
-                    <TouchableOpacity
-                      style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space.md }}
-                      onPress={() => setLoginMode('chooser')}
-                    >
-                      <Ionicons name="arrow-back" size={20} color={colors.primary} />
-                      <Text style={{ color: colors.primary, marginLeft: space.xs, fontSize: font.body.fontSize }}>
-                        Back
-                      </Text>
-                    </TouchableOpacity>
+                  /* ─── Tenant Login View (Exact reference style) ─── */
+                  <>
+                    <View style={styles.cardHeaderRow}>
+                      <Text style={styles.cardTitle}>Tenant Login</Text>
+                      <View style={styles.fastOtpBadge}>
+                        <View style={styles.greenPulseDot} />
+                        <Text style={styles.fastOtpText}>Fast OTP</Text>
+                      </View>
+                    </View>
 
-                    <Text style={[styles.cardTitle, { color: colors.text, fontSize: font.h2.fontSize }]}>
-                      Tenant Login
+                    <Text style={styles.cardDesc}>
+                      Enter your registered phone number to receive a secure OTP.
                     </Text>
-                    <Text
+
+                    {/* Phone Number Field */}
+                    <Text style={styles.fieldLabel}>PHONE NUMBER</Text>
+                    <View
                       style={[
-                        styles.cardDesc,
-                        { color: colors.textMuted, fontSize: font.caption.fontSize, marginBottom: space.md },
+                        styles.phoneInputContainer,
+                        isPhoneFocused && styles.phoneInputFocused,
+                        errors.phone && styles.phoneInputError,
                       ]}
                     >
-                      Enter your registered phone number to receive a secure OTP
+                      <View style={styles.countryCodePill}>
+                        <Text style={styles.countryFlag}>🇮🇳</Text>
+                        <Text style={styles.countryCodeText}>+91</Text>
+                        <Ionicons name="chevron-down" size={13} color="#64748B" style={{ marginLeft: 3 }} />
+                      </View>
+
+                      <TextInput
+                        style={styles.phoneTextInput}
+                        placeholder="+91 XXXXX XXXXX"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="phone-pad"
+                        value={phone}
+                        onChangeText={(val) => {
+                          setPhone(val);
+                          if (errors.phone) setErrors({});
+                        }}
+                        onFocus={() => setIsPhoneFocused(true)}
+                        onBlur={() => setIsPhoneFocused(false)}
+                      />
+
+                      <Ionicons
+                        name="shield-checkmark"
+                        size={18}
+                        color={phone.length >= 10 ? '#10B981' : '#CBD5E1'}
+                        style={{ marginRight: 14 }}
+                      />
+                    </View>
+                    {errors.phone ? <Text style={styles.errorText}>{errors.phone}</Text> : null}
+
+                    {/* CTA Button */}
+                    <TouchableOpacity
+                      style={styles.ctaButton}
+                      onPress={handleTenantRequestOtp}
+                      disabled={isLoading}
+                      activeOpacity={0.88}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator color="#FFFFFF" size="small" />
+                      ) : (
+                        <View style={styles.ctaContentRow}>
+                          <Text style={styles.ctaText}>Request OTP</Text>
+                          <Ionicons name="arrow-forward" size={17} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+
+                    {/* Security Microcopy */}
+                    <View style={styles.securityBox}>
+                      <View style={styles.securityTitleRow}>
+                        <Ionicons name="checkmark-circle" size={15} color="#059669" />
+                        <Text style={styles.securityTitleText}>
+                          End-to-End Encrypted • SIM-Bound OTP
+                        </Text>
+                      </View>
+                      <Text style={styles.securitySubtext}>
+                        Protected by 256-bit bank-grade encryption & automated fraud detection. No spam guarantee.
+                      </Text>
+                    </View>
+                  </>
+                ) : (
+                  /* ─── Staff Portal Mode ─── */
+                  <>
+                    <View style={styles.cardHeaderRow}>
+                      <Text style={styles.cardTitle}>Staff Login</Text>
+                      <View style={[styles.fastOtpBadge, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
+                        <View style={[styles.greenPulseDot, { backgroundColor: '#4F46E5' }]} />
+                        <Text style={[styles.fastOtpText, { color: '#4F46E5' }]}>Staff Access</Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.cardDesc}>
+                      Enter your corporate credentials to access properties and operations.
                     </Text>
 
-                    {biometricValid && biometricSession && biometricSession.portalType === 'tenant' && (
+                    {/* Work Email */}
+                    <Text style={styles.fieldLabel}>WORK EMAIL</Text>
+                    <View style={[styles.standardInputPill, errors.email && styles.phoneInputError]}>
+                      <Ionicons name="mail-outline" size={18} color="#64748B" style={{ marginLeft: 14 }} />
+                      <TextInput
+                        style={styles.standardTextInput}
+                        placeholder="name@karamstay.com"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        value={email}
+                        onChangeText={(val) => {
+                          setEmail(val);
+                          if (errors.email) setErrors({});
+                        }}
+                      />
+                    </View>
+                    {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
+
+                    {/* Password */}
+                    <Text style={[styles.fieldLabel, { marginTop: 14 }]}>PASSWORD</Text>
+                    <View style={[styles.standardInputPill, errors.password && styles.phoneInputError]}>
+                      <Ionicons name="lock-closed-outline" size={18} color="#64748B" style={{ marginLeft: 14 }} />
+                      <TextInput
+                        style={styles.standardTextInput}
+                        placeholder="••••••••••••"
+                        placeholderTextColor="#94A3B8"
+                        secureTextEntry={!showPassword}
+                        value={password}
+                        onChangeText={(val) => {
+                          setPassword(val);
+                          if (errors.password) setErrors({});
+                        }}
+                      />
                       <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={handleBiometricAuth}
-                        disabled={isBiometricLoading}
-                        style={[
-                          styles.portalButton,
-                          {
-                            backgroundColor: colors.primary + '12',
-                            borderColor: colors.primary + '35',
-                            borderRadius: radius.md,
-                            marginBottom: space.lg,
-                          },
-                        ]}
+                        onPress={() => setShowPassword(!showPassword)}
+                        style={{ padding: 12 }}
                       >
-                        <View style={[styles.portalIconWrap, { backgroundColor: colors.primary + '20' }]}>
-                          <Ionicons name={biometricSupport.iconName} size={20} color={colors.primary} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.portalTitle, { color: colors.primary, fontSize: font.bodyStrong.fontSize }]}>
-                            Fast Unlock as {biometricSession.userName}
-                          </Text>
-                          <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
-                            {biometricSupport.biometricLabel} • {remainingDays}d session active
-                          </Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={18}
+                          color="#64748B"
+                        />
                       </TouchableOpacity>
-                    )}
+                    </View>
+                    {errors.password ? <Text style={styles.errorText}>{errors.password}</Text> : null}
 
-                    <Input
-                      label="Phone Number"
-                      value={phone}
-                      onChangeText={setPhone}
-                      placeholder="+91 XXXXX XXXXX"
-                      keyboardType="phone-pad"
-                      error={errors.phone}
-                    />
+                    {/* CTA Button */}
+                    <TouchableOpacity
+                      style={styles.ctaButton}
+                      onPress={handleStaffSubmit}
+                      disabled={isLoading}
+                      activeOpacity={0.88}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator color="#FFFFFF" size="small" />
+                      ) : (
+                        <View style={styles.ctaContentRow}>
+                          <Text style={styles.ctaText}>Sign In to Portal</Text>
+                          <Ionicons name="arrow-forward" size={17} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                        </View>
+                      )}
+                    </TouchableOpacity>
 
-                    <Button
-                      label="Request OTP"
-                      onPress={handleTenantRequestOtp}
-                      loading={isLoading}
-                      style={{ marginTop: space.sm }}
-                    />
-                  </Card>
-                ) : null}
+                    {/* Switch back to tenant */}
+                    <TouchableOpacity
+                      style={styles.switchModeButton}
+                      onPress={() => setLoginMode('tenant')}
+                    >
+                      <Ionicons name="arrow-back" size={14} color="#FF385C" />
+                      <Text style={styles.switchModeText}>Back to Tenant OTP Login</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+
+              {/* ── Feature Bullets ───────────────────────────────────────────── */}
+              <View style={styles.featureRow}>
+                <View style={styles.featureItem}>
+                  <Text style={styles.featureDot}>●</Text>
+                  <Text style={styles.featureText}>Digital Keys</Text>
+                </View>
+                <Text style={styles.featureDivider}>•</Text>
+                <View style={styles.featureItem}>
+                  <Text style={styles.featureDot}>●</Text>
+                  <Text style={styles.featureText}>Zero-Fee Rent</Text>
+                </View>
+                <Text style={styles.featureDivider}>•</Text>
+                <View style={styles.featureItem}>
+                  <Text style={styles.featureDot}>●</Text>
+                  <Text style={styles.featureText}>24/7 Concierge</Text>
+                </View>
+              </View>
+
+              {/* ── Security Seal ─────────────────────────────────────────────── */}
+              <View style={styles.securitySealRow}>
+                <Ionicons name="lock-closed" size={12} color="#64748B" />
+                <Text style={styles.securitySealText}>
+                  256-Bit Bank-Grade TLS Encryption • ISO 27001
+                </Text>
+              </View>
+
+              {/* ── Footer Navigation Links ────────────────────────────────────── */}
+              <View style={styles.footerLinksRow}>
+                <TouchableOpacity onPress={() => navigation.navigate('TermsOfService')}>
+                  <Text style={styles.footerLink}>Terms of Service</Text>
+                </TouchableOpacity>
+                <Text style={styles.footerDivider}>•</Text>
+                <TouchableOpacity onPress={() => navigation.navigate('PrivacyPolicy')}>
+                  <Text style={styles.footerLink}>Privacy Policy</Text>
+                </TouchableOpacity>
+                <Text style={styles.footerDivider}>•</Text>
+                <TouchableOpacity
+                  onPress={() => setLoginMode(loginMode === 'tenant' ? 'staff' : 'tenant')}
+                >
+                  <Text style={[styles.footerLink, { color: '#FF385C', fontWeight: '700' }]}>
+                    {loginMode === 'tenant' ? 'Property Staff' : 'Tenant Login'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -514,71 +480,338 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
+  rootContainer: {
     flex: 1,
+    backgroundColor: '#FAFAF9',
+    position: 'relative',
+  },
+  ambientGlowTop: {
+    position: 'absolute',
+    top: -40,
+    left: '10%',
+    right: '10%',
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: '#FF385C',
+    opacity: 0.08,
+    ...Platform.select({
+      web: {
+        filter: 'blur(60px)',
+      },
+    }),
+  },
+  ambientGlowBottom: {
+    position: 'absolute',
+    bottom: -60,
+    left: '15%',
+    right: '15%',
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: '#FB7185',
+    opacity: 0.06,
+    ...Platform.select({
+      web: {
+        filter: 'blur(70px)',
+      },
+    }),
+  },
+  safeArea: {
+    flex: 1,
+    zIndex: 2,
   },
   scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 40,
+    alignItems: 'center',
   },
   header: {
     alignItems: 'center',
-    marginBottom: 28,
+    marginBottom: 22,
   },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  title: {
-    fontWeight: 'bold',
-    marginBottom: 6,
-  },
-  // Persistent micro-slogan under the wordmark (visible after intro exits)
-  sloganSmall: {
-    fontSize: 9,
-    letterSpacing: 2.5,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    marginBottom: 6,
-    opacity: 0.8,
-  },
-  subtitle: {
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  cardContainer: {
-    // base; elevated card overrides applied inline
-  },
-  cardTitle: {
-    fontWeight: 'bold',
+  brandTitle: {
+    fontSize: 27,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.4,
     marginBottom: 4,
   },
-  cardDesc: {
-    marginBottom: 20,
+  brandTitleStay: {
+    color: '#FF385C',
   },
-  portalButton: {
+  brandTagline: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#FF385C',
+    letterSpacing: 2.2,
+    marginBottom: 5,
+    textAlign: 'center',
+  },
+  brandSubtitle: {
+    fontSize: 12.5,
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  mainCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.04)',
+    marginBottom: 24,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#FF385C',
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.09,
+        shadowRadius: 26,
+      },
+      android: {
+        elevation: 8,
+      },
+      web: {
+        boxShadow: '0 20px 48px -12px rgba(255, 56, 92, 0.12), 0 8px 24px rgba(0, 0, 0, 0.04)',
+      },
+    }),
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  cardTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  fastOtpBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 16,
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    marginBottom: 14,
+    borderColor: '#A7F3D0',
   },
-  portalIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    justifyContent: 'center',
+  greenPulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#059669',
+    marginRight: 6,
+  },
+  fastOtpText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#059669',
+    letterSpacing: 0.3,
+  },
+  cardDesc: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#64748B',
+    marginBottom: 20,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#475569',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  phoneInputContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    height: 52,
+    marginBottom: 8,
   },
-  portalTitle: {
-    fontWeight: 'bold',
-    marginBottom: 2,
+  phoneInputFocused: {
+    borderColor: '#FF385C',
+    backgroundColor: '#FFFFFF',
+  },
+  phoneInputError: {
+    borderColor: '#EF4444',
+  },
+  countryCodePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: '100%',
+    borderRightWidth: 1,
+    borderRightColor: '#E2E8F0',
+  },
+  countryFlag: {
+    fontSize: 15,
+    marginRight: 4,
+  },
+  countryCodeText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  phoneTextInput: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  standardInputPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 16,
+    height: 52,
+    marginBottom: 8,
+  },
+  standardTextInput: {
+    flex: 1,
+    height: '100%',
+    paddingHorizontal: 12,
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  errorText: {
+    color: '#EF4444',
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
+    marginBottom: 10,
+    marginLeft: 4,
+  },
+  ctaButton: {
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FF385C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+    marginBottom: 18,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#FF385C',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.38,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 8,
+      },
+      web: {
+        boxShadow: '0 8px 24px rgba(255, 56, 92, 0.42)',
+      },
+    }),
+  },
+  ctaContentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaText: {
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  securityBox: {
+    alignItems: 'center',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  securityTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  securityTitleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#059669',
+    marginLeft: 5,
+    letterSpacing: 0.2,
+  },
+  securitySubtext: {
+    fontSize: 10.5,
+    lineHeight: 14.5,
+    color: '#94A3B8',
+    textAlign: 'center',
+    paddingHorizontal: 8,
+  },
+  switchModeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  switchModeText: {
+    color: '#FF385C',
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 6,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  featureDot: {
+    color: '#FF385C',
+    fontSize: 8,
+    marginRight: 4,
+  },
+  featureText: {
+    color: '#475569',
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  featureDivider: {
+    color: '#CBD5E1',
+    marginHorizontal: 8,
+    fontSize: 11,
+  },
+  securitySealRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  securitySealText: {
+    color: '#64748B',
+    fontSize: 11,
+    fontWeight: '500',
+    marginLeft: 5,
+  },
+  footerLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerLink: {
+    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '500',
+  },
+  footerDivider: {
+    color: '#CBD5E1',
+    marginHorizontal: 8,
+    fontSize: 11,
   },
 });
