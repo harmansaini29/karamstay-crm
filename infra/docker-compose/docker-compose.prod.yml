@@ -1,14 +1,9 @@
 # ==============================================================================
-# KaramStay — Production Docker Compose Configuration (1,000 Tenants Scale)
+# KaramStay — Production Docker Compose (Tuned for AWS Lightsail Mumbai)
 # ==============================================================================
-# Architecture:
-# - Gunicorn ASGI (4 Uvicorn workers) for high-concurrency async processing
-# - PostgreSQL 16 Alpine with optimized connection pool & shared buffers
-# - Redis 7 Alpine for session cache, token blacklisting & rate-limiting
-# - Nginx Alpine high-performance reverse proxy with SSL termination & static gzip
+# Defaults are safely sized for $7/mo 1 GB RAM (with 2 GB swap) and can be
+# scaled up to 2 GB / 4 GB ($12 / $24) simply by adjusting .env.production.
 # ==============================================================================
-
-version: '3.8'
 
 services:
   # ----------------------------------------------------------------------------
@@ -25,7 +20,7 @@ services:
       "gunicorn",
       "app.main:app",
       "-k", "uvicorn.workers.UvicornWorker",
-      "--workers", "4",
+      "--workers", "${WEB_WORKERS:-2}",
       "--bind", "0.0.0.0:8000",
       "--timeout", "60",
       "--graceful-timeout", "30",
@@ -36,9 +31,10 @@ services:
     env_file:
       - .env.production
     environment:
-      - DATABASE_URL=postgresql://${DB_USER:-karamstay_user}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-karamstay_prod}
-      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql+psycopg://${DB_USER:-karamstay_user}:${DB_PASSWORD}@postgres:5432/${DB_NAME:-karamstay_prod}
       - ENVIRONMENT=production
+    volumes:
+      - karamstay_uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,12 +42,17 @@ services:
         condition: service_healthy
     networks:
       - karamstay_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/healthz\")'"]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 25s
 
   # ----------------------------------------------------------------------------
   # 2. PostgreSQL 16 Database
@@ -66,21 +67,26 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     command: >
       postgres
-      -c max_connections=150
-      -c shared_buffers=512MB
-      -c effective_cache_size=1536MB
-      -c work_mem=16MB
-      -c maintenance_work_mem=128MB
-      -c min_wal_size=1GB
-      -c max_wal_size=4GB
+      -c max_connections=${PG_MAX_CONNECTIONS:-80}
+      -c shared_buffers=${PG_SHARED_BUFFERS:-192MB}
+      -c effective_cache_size=${PG_EFFECTIVE_CACHE:-512MB}
+      -c work_mem=${PG_WORK_MEM:-4MB}
+      -c maintenance_work_mem=${PG_MAINT_MEM:-32MB}
+      -c min_wal_size=256MB
+      -c max_wal_size=1GB
       -c checkpoint_completion_target=0.9
-      -c wal_buffers=16MB
+      -c wal_buffers=8MB
       -c default_statistics_target=100
       -c statement_timeout=15000
     volumes:
       - karamstay_pgdata:/var/lib/postgresql/data
     networks:
       - karamstay_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-karamstay_user} -d ${DB_NAME:-karamstay_prod}"]
       interval: 10s
@@ -88,17 +94,22 @@ services:
       retries: 5
 
   # ----------------------------------------------------------------------------
-  # 3. Redis 7 Cache & Rate Limiting
+  # 3. Redis 7 Cache
   # ----------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
     container_name: karamstay_redis
     restart: always
-    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --appendonly yes
+    command: redis-server --maxmemory ${REDIS_MAXMEMORY:-64mb} --maxmemory-policy allkeys-lru --appendonly yes
     volumes:
       - karamstay_redisdata:/data
     networks:
       - karamstay_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -124,6 +135,11 @@ services:
       - backend
     networks:
       - karamstay_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   karamstay_net:
@@ -132,5 +148,6 @@ networks:
 volumes:
   karamstay_pgdata:
   karamstay_redisdata:
+  karamstay_uploads:
   certbot_conf:
   certbot_www:

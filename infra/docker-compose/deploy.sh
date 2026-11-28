@@ -1,34 +1,42 @@
 #!/bin/bash
 # ==============================================================================
-# KaramStay — Turnkey 1-Command Production Deployment Script
+# KaramStay — Turnkey 1-Command Production Deployment Script (AWS Lightsail)
 # ==============================================================================
 set -e
 
 echo "🚀 [KaramStay] Starting Production Deployment..."
 
+# 1. Ensure 2 GB swapfile exists on 1 GB RAM instances so builds never OOM
+if [ "$(swapon --show | wc -l)" -eq 0 ] && [ ! -f /swapfile ]; then
+    echo "💾 [0/5] Creating 2 GB swapfile for memory safety on 1 GB Lightsail..."
+    sudo fallocate -l 2G /swapfile
+    sudo chmod 600 /swapfile
+    sudo mkswap /swapfile
+    sudo swapon /swapfile
+    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab > /dev/null
+fi
+
 if [ ! -f .env.production ]; then
     echo "⚠️ .env.production not found! Copying from .env.production.example..."
     cp .env.production.example .env.production
-    echo "❗ Please edit infra/docker-compose/.env.production with your DB password and secrets, then rerun ./deploy.sh"
+    echo "❗ Edit .env.production with your DB_PASSWORD, JWT_SECRET_KEY, and AWS S3 keys, then rerun ./deploy.sh"
     exit 1
 fi
 
-echo "📦 [1/4] Pulling latest containers and building backend..."
-docker compose -f docker-compose.prod.yml build --no-cache backend
+COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 
-echo "🗄️ [2/4] Starting PostgreSQL and Redis..."
-docker compose -f docker-compose.prod.yml up -d postgres redis
+echo "📦 [1/4] Building KaramStay backend container..."
+$COMPOSE build backend
 
-echo "⏳ Waiting for PostgreSQL to be healthy..."
-docker compose -f docker-compose.prod.yml exec -T postgres sh -c "until pg_isready -U \${POSTGRES_USER}; do sleep 1; done"
+echo "🗄️ [2/4] Starting PostgreSQL 16 and Redis 7..."
+$COMPOSE up -d --wait postgres redis
 
-echo "🔄 [3/4] Running Alembic Database Migrations..."
-docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head
+echo "🔄 [3/4] Running Alembic database migrations..."
+$COMPOSE run --rm backend alembic upgrade head
 
 echo "🌐 [4/4] Launching Backend & Nginx Reverse Proxy..."
-docker compose -f docker-compose.prod.yml up -d
+$COMPOSE up -d --wait
 
 echo "✅ [KaramStay] Production Deployment Complete!"
-echo "👉 Health Check: http://localhost/healthz"
-echo "👉 Owner Portal: http://localhost"
-echo "👉 API Swagger Docs: http://localhost/api/v1/docs"
+$COMPOSE ps
+echo "👉 Local Health Check: curl -s http://localhost/healthz"
