@@ -886,7 +886,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
                     }}
                   />
                   {!signature && (
-                    <View style={styles.signatureWatermark} pointerEvents="none">
+                    <View style={[styles.signatureWatermark, { pointerEvents: 'none' }]}>
                       <Ionicons name="pencil-outline" size={18} color="#9CA3AF" />
                       <Text style={{ color: '#9CA3AF', fontSize: 12, marginLeft: 6 }}>
                         Sign with your finger inside the box

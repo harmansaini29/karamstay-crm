@@ -454,7 +454,7 @@ export const handleMockRequest = async (
   }
 
   if (url === '/auth/otp/request' && method === 'post') {
-    return { data: { message: 'OTP sent successfully' }, status: 200 };
+    return { data: { message: 'OTP sent successfully', dev_otp: '123456' }, status: 200 };
   }
 
   if (url === '/auth/otp/verify' && method === 'post') {

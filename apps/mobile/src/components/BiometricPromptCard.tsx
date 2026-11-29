@@ -7,6 +7,7 @@ import {
   Animated,
   Easing,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -56,25 +57,25 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
             toValue: 1.25,
             duration: 1400,
             easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.timing(pulseScale, {
             toValue: 1.0,
             duration: 1200,
             easing: Easing.in(Easing.ease),
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]),
         Animated.sequence([
           Animated.timing(pulseOpacity, {
             toValue: 0.05,
             duration: 1400,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.timing(pulseOpacity, {
             toValue: 0.35,
             duration: 1200,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]),
       ])
@@ -87,7 +88,7 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
   const handlePressIn = () => {
     Animated.spring(buttonScale, {
       toValue: 0.96,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
       friction: 8,
       tension: 100,
     }).start();
@@ -96,7 +97,7 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
   const handlePressOut = () => {
     Animated.spring(buttonScale, {
       toValue: 1.0,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
       friction: 8,
       tension: 100,
     }).start();
@@ -126,8 +127,15 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
         {
           borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.08)',
           backgroundColor: colors.surface,
-          shadowColor: colors.primary,
-          shadowOpacity: isDark ? 0.25 : 0.08,
+          ...Platform.select({
+            web: {
+              boxShadow: `0 6px 18px ${colors.primary}${isDark ? '40' : '15'}`,
+            },
+            default: {
+              shadowColor: colors.primary,
+              shadowOpacity: isDark ? 0.25 : 0.08,
+            },
+          }),
         },
         style,
       ]}
@@ -226,11 +234,18 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
                 styles.biometricCircle,
                 {
                   backgroundColor: colors.primary,
-                  shadowColor: colors.primary,
-                  shadowOpacity: isDark ? 0.45 : 0.35,
-                  shadowOffset: { width: 0, height: 6 },
-                  shadowRadius: 14,
-                  elevation: 8,
+                  ...Platform.select({
+                    web: {
+                      boxShadow: `0 6px 14px ${colors.primary}55`,
+                    },
+                    default: {
+                      shadowColor: colors.primary,
+                      shadowOpacity: isDark ? 0.45 : 0.35,
+                      shadowOffset: { width: 0, height: 6 },
+                      shadowRadius: 14,
+                      elevation: 8,
+                    },
+                  }),
                 },
               ]}
             >
@@ -326,9 +341,16 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 20,
     borderWidth: 1,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 18,
-    elevation: 4,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.08)',
+      },
+      default: {
+        shadowOffset: { width: 0, height: 6 },
+        shadowRadius: 18,
+        elevation: 4,
+      },
+    }),
     marginBottom: 20,
   },
   badgeRow: {

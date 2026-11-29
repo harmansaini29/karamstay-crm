@@ -34,6 +34,7 @@ export const VideoSplashIntro: React.FC<VideoSplashIntroProps> = ({ onComplete }
   const [hasStarted, setHasStarted] = useState(false);
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const isFinishedRef = useRef(false);
+  const videoRef = useRef<any>(null);
 
   // Asset references
   const localVideoAsset = require('../../assets/intro_splash.mp4');
@@ -52,14 +53,39 @@ export const VideoSplashIntro: React.FC<VideoSplashIntroProps> = ({ onComplete }
     });
   };
 
-  // Safety fallback timeout: Video is ~10.03s, fallback at 10.8s
+  // Attempt explicit play on mount for web to bypass strict autoplay policies
   useEffect(() => {
-    const fallbackTimer = setTimeout(() => {
+    if (Platform.OS === 'web' && videoRef.current) {
+      videoRef.current.play().then(() => {
+        setHasStarted(true);
+      }).catch((err: any) => {
+        console.warn('[VideoSplashIntro] Autoplay blocked or deferred by browser:', err);
+        // If autoplay is completely blocked, skip after 1.5s so user is never stuck on black screen
+        setTimeout(() => {
+          handleFinish();
+        }, 1500);
+      });
+    }
+  }, []);
+
+  // Quick fallback timeout: on web if video hasn't started in 2.2s, transition to login
+  useEffect(() => {
+    const startupTimer = setTimeout(() => {
+      if (!hasStarted) {
+        handleFinish();
+      }
+    }, Platform.OS === 'web' ? 2200 : 10800);
+
+    // Hard fallback at 10.8s
+    const hardTimer = setTimeout(() => {
       handleFinish();
     }, 10800);
 
-    return () => clearTimeout(fallbackTimer);
-  }, []);
+    return () => {
+      clearTimeout(startupTimer);
+      clearTimeout(hardTimer);
+    };
+  }, [hasStarted]);
 
   // Web Video Element
   if (Platform.OS === 'web') {
@@ -67,74 +93,56 @@ export const VideoSplashIntro: React.FC<VideoSplashIntroProps> = ({ onComplete }
       <Animated.View style={[introStyles.container, { opacity: fadeAnim }]}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
         
-        {/* HTML5 Video for Web */}
-        <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            overflow: 'hidden',
-            backgroundColor: '#000000',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+        {/* Full-screen clickable container to allow instant tap-to-skip */}
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={handleFinish}
+          style={StyleSheet.absoluteFill}
         >
-          <video
-            src={webVideoSrc}
-            autoPlay
-            playsInline
-            muted={isMuted}
-            preload="auto"
-            disablePictureInPicture
-            onPlay={() => setHasStarted(true)}
-            onEnded={handleFinish}
-            onError={() => {
-              console.warn('[VideoSplashIntro] Video error encountered, skipping to login');
-              handleFinish();
-            }}
+          {/* HTML5 Video for Web */}
+          <div
             style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
               width: '100%',
               height: '100%',
-              objectFit: 'cover',
-              transform: 'translateZ(0)',
-              backfaceVisibility: 'hidden',
+              overflow: 'hidden',
+              backgroundColor: '#000000',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
-        </div>
-
-        {/* Top Control Bar: Audio Toggle & Skip Button */}
-        <View style={introStyles.topControls}>
-          <TouchableOpacity
-            style={introStyles.controlPill}
-            onPress={() => setIsMuted((prev) => !prev)}
-            activeOpacity={0.7}
           >
-            <Ionicons
-              name={isMuted ? 'volume-mute' : 'volume-high'}
-              size={18}
-              color="#FFFFFF"
+            <video
+              ref={videoRef}
+              src={webVideoSrc}
+              autoPlay
+              playsInline
+              muted
+              preload="auto"
+              disablePictureInPicture
+              onPlay={() => setHasStarted(true)}
+              onEnded={handleFinish}
+              onError={() => {
+                console.warn('[VideoSplashIntro] Video error encountered, skipping to login');
+                handleFinish();
+              }}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                transform: 'translateZ(0)',
+                backfaceVisibility: 'hidden',
+              }}
             />
-            <Text style={introStyles.controlText}>
-              {isMuted ? 'Unmute' : 'Muted'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={introStyles.skipPill}
-            onPress={handleFinish}
-            activeOpacity={0.7}
-          >
-            <Text style={introStyles.skipText}>Skip</Text>
-            <Ionicons name="arrow-forward" size={14} color="#FFFFFF" style={{ marginLeft: 4 }} />
-          </TouchableOpacity>
-        </View>
+          </div>
+        </TouchableOpacity>
 
         {/* Bottom subtle progress indicator / branding hint */}
-        <View style={introStyles.bottomBar}>
+        <View style={[introStyles.bottomBar, { pointerEvents: 'none' }]}>
           <Text style={introStyles.brandTagline}>Where every bed has a story</Text>
+          <Text style={introStyles.tapHint}>Tap anywhere to enter login</Text>
         </View>
       </Animated.View>
     );
@@ -161,7 +169,7 @@ const NativeVideoSplash: React.FC<{
   if (useNativeVideoPlayer) {
     player = useNativeVideoPlayer(videoAsset, (p: any) => {
       p.loop = false;
-      p.muted = false;
+      p.muted = true;
       p.play();
     });
   }
@@ -182,31 +190,24 @@ const NativeVideoSplash: React.FC<{
     <Animated.View style={[introStyles.container, { opacity: fadeAnim }]}>
       <StatusBar barStyle="light-content" backgroundColor="#000000" translucent />
 
-      {NativeVideoView && player ? (
-        <NativeVideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          nativeControls={false}
-        />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000000' }]} />
-      )}
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={onFinish}
+        style={StyleSheet.absoluteFill}
+      >
+        {NativeVideoView && player ? (
+          <NativeVideoView
+            player={player}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            nativeControls={false}
+          />
+        ) : (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000000' }]} />
+        )}
+      </TouchableOpacity>
 
-      {/* Top Skip Button */}
-      <View style={introStyles.topControls}>
-        <View style={{ flex: 1 }} />
-        <TouchableOpacity
-          style={introStyles.skipPill}
-          onPress={onFinish}
-          activeOpacity={0.7}
-        >
-          <Text style={introStyles.skipText}>Skip</Text>
-          <Ionicons name="arrow-forward" size={14} color="#FFFFFF" style={{ marginLeft: 4 }} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={introStyles.bottomBar}>
+      <View style={[introStyles.bottomBar, { pointerEvents: 'none' }]}>
         <Text style={introStyles.brandTagline}>Where every bed has a story</Text>
       </View>
     </Animated.View>
@@ -279,5 +280,13 @@ const introStyles = StyleSheet.create({
     letterSpacing: 2,
     textTransform: 'uppercase',
     fontWeight: '500',
+    textAlign: 'center',
+  },
+  tapHint: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontSize: 10,
+    letterSpacing: 1,
+    textAlign: 'center',
+    marginTop: 4,
   },
 });

@@ -7,6 +7,7 @@ import {
   Animated,
   TouchableOpacity,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { color as semanticColor } from '../theme/tokens';
@@ -31,8 +32,8 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({ variant = 'lis
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
-        Animated.timing(shimmer, { toValue: 0.7, duration: 800, useNativeDriver: true }),
-        Animated.timing(shimmer, { toValue: 0.3, duration: 800, useNativeDriver: true }),
+        Animated.timing(shimmer, { toValue: 0.7, duration: 800, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(shimmer, { toValue: 0.3, duration: 800, useNativeDriver: Platform.OS !== 'web' }),
       ])
     ).start();
   }, [shimmer]);
@@ -148,8 +149,8 @@ const GradientBanner: React.FC<{ top: string; bottom: string; icon: string; acce
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.08, duration: 1200, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1.0,  duration: 1200, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1.08, duration: 1200, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(pulse, { toValue: 1.0,  duration: 1200, useNativeDriver: Platform.OS !== 'web' }),
       ])
     ).start();
   }, [pulse]);
@@ -223,7 +224,7 @@ export const Toast: React.FC<ToastProps> = ({
     if (visible) {
       Animated.spring(slideAnim, {
         toValue: 20,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
         tension: 50,
         friction: 8,
       }).start();
@@ -242,7 +243,7 @@ export const Toast: React.FC<ToastProps> = ({
     Animated.timing(slideAnim, {
       toValue: -100,
       duration: 250,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     }).start(() => {
       onDismiss();
     });
@@ -264,7 +265,10 @@ export const Toast: React.FC<ToastProps> = ({
   }
 
   const activeShadow = isDark
-    ? { ...shadows.lg, shadowColor: '#000000', shadowOpacity: 0.3 }
+    ? Platform.select({
+        web: { boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)' },
+        default: { ...shadows.lg, shadowColor: '#000000', shadowOpacity: 0.3 },
+      })
     : shadows.lg;
 
   return (

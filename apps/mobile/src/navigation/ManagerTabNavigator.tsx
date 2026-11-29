@@ -80,11 +80,18 @@ export const ManagerTabNavigator: React.FC = () => {
           borderTopLeftRadius: 24,
           borderTopRightRadius: 24,
           borderTopWidth: 0,
-          elevation: 15,
-          shadowColor: '#000',
-          shadowOpacity: 0.15,
-          shadowRadius: 15,
-          shadowOffset: { width: 0, height: -5 },
+          ...Platform.select({
+            web: {
+              boxShadow: '0 -5px 15px rgba(0, 0, 0, 0.15)',
+            },
+            default: {
+              elevation: 15,
+              shadowColor: '#000',
+              shadowOpacity: 0.15,
+              shadowRadius: 15,
+              shadowOffset: { width: 0, height: -5 },
+            },
+          }),
           height: 64 + Math.max(insets.bottom, 10),
           paddingBottom: Math.max(insets.bottom, 10),
           paddingTop: 8,

@@ -6,6 +6,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   RefreshControl,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -62,7 +63,10 @@ export const DashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) =
   const { contentBottomPadding, horizontalGutter, statTileWidth, quickActionWidth, isTablet } = useResponsiveLayout();
 
   const activeTileShadow = isDark
-    ? { ...shadows.sm, shadowColor: '#000000', shadowOpacity: 0.15 }
+    ? Platform.select({
+        web: { boxShadow: '0 1px 3px rgba(0, 0, 0, 0.25)' },
+        default: { ...shadows.sm, shadowColor: '#000000', shadowOpacity: 0.15 },
+      })
     : shadows.sm;
   
   const [selectedPropertyId, setSelectedPropertyId] = useState<number | null>(null);

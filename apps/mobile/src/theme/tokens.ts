@@ -4,6 +4,8 @@
 // stable (brand/neutral/accent scales, radius/space/font/shadows/theme) so every
 // screen that consumes useTheme() picks up the new look without edits.
 
+import { Platform } from 'react-native';
+
 export const color = {
   // Brand = Airbnb "Rausch". 500 is the canonical primary; 600 is the pressed/active
   // state (#e00b41); 100 is the disabled tint (#ffd1da) — both per DESIGN.md.
@@ -65,27 +67,36 @@ export const font = {
 // Airbnb caps elevation at essentially one subtle tier; depth comes from hairlines,
 // white-on-white separation, and rounded clipping rather than layered shadows.
 export const shadows = {
-  sm: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  md: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  lg: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-  },
+  sm: Platform.select({
+    web: { boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)' },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.04,
+      shadowRadius: 2,
+      elevation: 1,
+    },
+  }) as any,
+  md: Platform.select({
+    web: { boxShadow: '0 2px 6px rgba(0, 0, 0, 0.06)' },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.06,
+      shadowRadius: 6,
+      elevation: 2,
+    },
+  }) as any,
+  lg: Platform.select({
+    web: { boxShadow: '0 4px 8px rgba(0, 0, 0, 0.08)' },
+    default: {
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+  }) as any,
 } as const;
 
 export const theme = {

@@ -27,6 +27,7 @@ import {
   StyleSheet,
   LayoutRectangle,
   ViewStyle,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeProvider';
@@ -85,8 +86,8 @@ export const BedDragGrid: React.FC<BedDragGridProps> = ({
   const startHoverPulse = useCallback(() => {
     Animated.loop(
       Animated.sequence([
-        Animated.timing(hoverPulse, { toValue: 1.04, duration: 300, useNativeDriver: true }),
-        Animated.timing(hoverPulse, { toValue: 1.0,  duration: 300, useNativeDriver: true }),
+        Animated.timing(hoverPulse, { toValue: 1.04, duration: 300, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(hoverPulse, { toValue: 1.0,  duration: 300, useNativeDriver: Platform.OS !== 'web' }),
       ])
     ).start();
   }, [hoverPulse]);
@@ -141,8 +142,8 @@ export const BedDragGrid: React.FC<BedDragGridProps> = ({
           setDraggingId(bed.id);
           // Lift animation
           Animated.parallel([
-            Animated.spring(dragScale, { toValue: 1.1, useNativeDriver: true, speed: 30 }),
-            Animated.timing(dragOpacity, { toValue: 0.85, duration: 150, useNativeDriver: true }),
+            Animated.spring(dragScale, { toValue: 1.1, useNativeDriver: Platform.OS !== 'web', speed: 30 }),
+            Animated.timing(dragOpacity, { toValue: 0.85, duration: 150, useNativeDriver: Platform.OS !== 'web' }),
           ]).start();
         }, LONG_PRESS_DELAY);
       },
@@ -203,8 +204,8 @@ export const BedDragGrid: React.FC<BedDragGridProps> = ({
         setDraggingId(null);
         setHoveredId(null);
         Animated.parallel([
-          Animated.spring(dragScale, { toValue: 1, useNativeDriver: true, speed: 30 }),
-          Animated.timing(dragOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
+          Animated.spring(dragScale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 30 }),
+          Animated.timing(dragOpacity, { toValue: 1, duration: 150, useNativeDriver: Platform.OS !== 'web' }),
         ]).start();
       },
 
@@ -215,8 +216,8 @@ export const BedDragGrid: React.FC<BedDragGridProps> = ({
         setDraggingId(null);
         setHoveredId(null);
         Animated.parallel([
-          Animated.spring(dragScale, { toValue: 1, useNativeDriver: true, speed: 30 }),
-          Animated.timing(dragOpacity, { toValue: 1, duration: 150, useNativeDriver: true }),
+          Animated.spring(dragScale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 30 }),
+          Animated.timing(dragOpacity, { toValue: 1, duration: 150, useNativeDriver: Platform.OS !== 'web' }),
         ]).start();
       },
     });
@@ -261,13 +262,18 @@ export const BedDragGrid: React.FC<BedDragGridProps> = ({
                 transform: isDragged ? [{ scale: dragScale }] : isHovered ? [{ scale: hoverPulse }] : [{ scale: 1 }],
                 // iOS shadow for dragged cell
                 ...(isDragged
-                  ? {
-                      shadowColor: '#000',
-                      shadowOffset: { width: 0, height: 6 },
-                      shadowOpacity: 0.18,
-                      shadowRadius: 12,
-                      elevation: 8,
-                    }
+                  ? Platform.select({
+                      web: {
+                        boxShadow: '0 6px 12px rgba(0, 0, 0, 0.18)',
+                      },
+                      default: {
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 6 },
+                        shadowOpacity: 0.18,
+                        shadowRadius: 12,
+                        elevation: 8,
+                      },
+                    })
                   : {}),
               },
             ]}

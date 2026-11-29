@@ -10,14 +10,14 @@ export interface ApiError {
   details: any;
 }
 
-// Environment variables — points directly to live AWS Mumbai production backend
+// Environment variables — read EXPO_PUBLIC_API_BASE_URL or EXPO_PUBLIC_API_URL
 const BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
-  'http://karamstay-prod-alb-2085938532.ap-south-1.elb.amazonaws.com/api/v1';
-// Mock mode is strictly opt-in: it only turns on when EXPO_PUBLIC_MOCK_API is explicitly
-// "true". Every other value (including unset, and any production build) hits the real
-// backend at BASE_URL. This is the local-dev fallback only — never shipped on by default.
-const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_API === 'true';
+  process.env.EXPO_PUBLIC_API_URL ||
+  'https://api.karamstay.in/api/v1';
+// Mock mode is enabled by default during local development unless explicitly set to 'false'.
+// When an AWS backend is configured, set EXPO_PUBLIC_MOCK_API=false in .env.
+const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_API !== 'false';
 
 // Base Axios instance
 export const apiClient = axios.create({

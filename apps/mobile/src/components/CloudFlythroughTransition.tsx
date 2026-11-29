@@ -113,7 +113,7 @@ export const CloudFlythroughTransition: React.FC<CloudFlythroughProps> = ({
   });
 
   return (
-    <View style={styles.fullscreenOverlay} pointerEvents="none">
+    <View style={[styles.fullscreenOverlay, { pointerEvents: 'none' }]}>
       {/* Dynamic Sky Gradient Layer */}
       <Animated.View style={[styles.skyBackdrop, { opacity: bgOpacity }]}>
         <View style={styles.skyGlowTop} />
@@ -459,9 +459,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.5,
     textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.45)',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 16,
+    ...Platform.select({
+      web: {
+        textShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
+      },
+      default: {
+        textShadowColor: 'rgba(0, 0, 0, 0.45)',
+        textShadowOffset: { width: 0, height: 4 },
+        textShadowRadius: 16,
+      },
+    }),
     marginBottom: 8,
   },
   hudTagline: {
@@ -470,8 +477,15 @@ const styles = StyleSheet.create({
     color: '#FFE4E6',
     letterSpacing: 3,
     textAlign: 'center',
-    textShadowColor: 'rgba(255, 56, 92, 0.8)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 12,
+    ...Platform.select({
+      web: {
+        textShadow: '0 2px 12px rgba(255, 56, 92, 0.8)',
+      },
+      default: {
+        textShadowColor: 'rgba(255, 56, 92, 0.8)',
+        textShadowOffset: { width: 0, height: 2 },
+        textShadowRadius: 12,
+      },
+    }),
   },
 });

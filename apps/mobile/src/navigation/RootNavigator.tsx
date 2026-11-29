@@ -50,6 +50,8 @@ export const RootNavigator: React.FC = () => {
             <>
               <Stack.Screen name="Login" component={LoginScreen} />
               <Stack.Screen name="Otp" component={OtpScreen} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+              <Stack.Screen name="TermsOfService" component={TermsOfServiceScreen} />
             </>
           ) : (
             // App stack based on resolved user role & DPDP consent gate status

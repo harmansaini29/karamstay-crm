@@ -10,6 +10,7 @@ import {
   ViewStyle,
   TextStyle,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { color as semanticColor } from '../theme/tokens';
@@ -483,11 +484,18 @@ const styles = StyleSheet.create({
     maxWidth: 360,
     borderWidth: 1,
     padding: 16,
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    ...Platform.select({
+      web: {
+        boxShadow: '0 4px 10px rgba(0, 0, 0, 0.2)',
+      },
+      default: {
+        elevation: 10,
+        shadowColor: '#000',
+        shadowOpacity: 0.2,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+      },
+    }),
   },
   calNavHeader: {
     flexDirection: 'row',
