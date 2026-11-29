@@ -787,3 +787,14 @@ def test_production_hides_openapi_docs(monkeypatch):
     assert prod_client.get("/openapi.json").status_code == 404
 
 
+def test_scheduler_skips_when_another_worker_holds_lock(monkeypatch):
+    from app.core import scheduler as sched_mod
+
+    started = {"count": 0}
+    monkeypatch.setattr(sched_mod, "_acquire_leader_lock", lambda: False)
+    monkeypatch.setattr(sched_mod.scheduler, "start", lambda: started.__setitem__("count", started["count"] + 1))
+
+    sched_mod.start_scheduler()
+    assert started["count"] == 0
+
+

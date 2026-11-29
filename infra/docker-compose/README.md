@@ -46,6 +46,15 @@ chmod +x deploy.sh backup.sh init-ssl.sh
 ./deploy.sh
 ```
 
+Create the initial Owner login account (`karamstay@gmail.com`):
+```bash
+docker exec -it karamstay_backend python scripts/create_owner.py \
+  --email karamstay@gmail.com \
+  --name "Jasmeet Singh Saini" \
+  --phone "+919833111626" \
+  --password "<STRONG_OWNER_PASSWORD>"
+```
+
 ---
 
 ## Step 3: Enable Free HTTPS (Let's Encrypt SSL + HSTS + Auto-Redirect)
@@ -74,3 +83,11 @@ Live URLs after SSL:
 # Daily SSL certificate renewal check + Nginx reload
 0 3 * * * docker run --rm -v /home/ubuntu/karamstay-crm/infra/docker-compose/certbot_conf:/etc/letsencrypt -v /home/ubuntu/karamstay-crm/infra/docker-compose/certbot_www:/var/www/certbot certbot/certbot renew --quiet && docker exec karamstay_nginx nginx -s reload >> /var/log/karamstay-ssl.log 2>&1
 ```
+
+---
+
+## Step 5: Free Firebase Push Notifications (FCM — Works Without AWS)
+
+1. In [Firebase Console](https://console.firebase.google.com/), create project **KaramStay** (or open existing).
+2. **Backend (`.env.production`):** Project Settings -> **Service accounts** -> **Generate new private key** (JSON). Paste minified JSON into `FIREBASE_SERVICE_ACCOUNT_JSON` (or mount file at `FIREBASE_SERVICE_ACCOUNT_FILE`).
+3. **Android App (`apps/mobile/`):** Project Settings -> **Add Android app** (`com.karamstay.app`) -> download `google-services.json` -> save as `apps/mobile/google-services.json` and add `"googleServicesFile": "./google-services.json"` under `expo.android` in `apps/mobile/app.json` before building EAS APK/AAB.
