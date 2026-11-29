@@ -130,3 +130,47 @@ def test_otp_request_normalizes_phone_and_returns_dev_otp(client, db_session):
     assert verify_res.status_code == 200
     assert "access_token" in verify_res.json()
 
+
+def test_production_otp_never_exposes_dev_otp_or_bypass(client, db_session, monkeypatch):
+    from app.core.config import settings
+
+    _seed_tenant(db_session, phone="+919810000100", name="Prod Tenant")
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "whatsapp_cloud_api_token", None)
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", None)
+
+    req = client.post("/api/v1/auth/otp/request", json={"phone": "9810000100"})
+    assert req.status_code == 200
+    assert req.json()["dev_otp"] is None
+
+    bypass = client.post("/api/v1/auth/otp/verify", json={"phone": "+919810000100", "code": "123456"})
+    assert bypass.status_code == 401
+
+
+def test_otp_request_delivers_via_whatsapp_when_configured(client, db_session, monkeypatch):
+    from app.core.config import settings
+
+    _seed_tenant(db_session, phone="9810000101", name="WhatsApp Tenant")
+    captured: dict = {}
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "whatsapp_cloud_api_token", "test_meta_token")
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "1234567890")
+
+    def fake_send_otp(**kwargs):
+        captured.update(kwargs)
+        return {"status": "sent", "response": {"messages": [{"id": "wamid.123"}]}}
+
+    monkeypatch.setattr("app.features.auth.service.send_otp_template", fake_send_otp)
+
+    req = client.post("/api/v1/auth/otp/request", json={"phone": "+919810000101"})
+    assert req.status_code == 200
+    assert req.json()["dev_otp"] is None
+    assert captured["template_name"] == "karamstay_otp_login"
+    assert len(captured["code"]) == settings.otp_length
+
+    verify = client.post("/api/v1/auth/otp/verify", json={"phone": "9810000101", "code": captured["code"]})
+    assert verify.status_code == 200
+    assert verify.json()["access_token"]
+
+

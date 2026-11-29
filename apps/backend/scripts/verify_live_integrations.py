@@ -21,19 +21,21 @@ from app.core.notify import fcm, whatsapp
 from app.core.storage import get_storage
 
 
-def check_whatsapp(to: str | None) -> bool:
+def check_whatsapp(to: str | None, template_name: str | None = None) -> bool:
     if not whatsapp.is_configured():
         print("[WhatsApp] SKIP — WHATSAPP_CLOUD_API_TOKEN / WHATSAPP_PHONE_NUMBER_ID not set.")
         return True
     if not to:
         print("[WhatsApp] SKIP — configured, but no --whatsapp-to number given to test with.")
         return True
+    tpl = template_name or settings.whatsapp_otp_template
     try:
-        result = whatsapp.send_template_message(
+        result = whatsapp.send_otp_template(
             to=to,
-            template_name=settings.app_name.lower() + "_otp_login",
+            code="123456",
+            template_name=tpl,
         )
-        print(f"[WhatsApp] OK — sent to {to}: {result}")
+        print(f"[WhatsApp] OK — sent template '{tpl}' to {whatsapp.normalize_whatsapp_phone(to)}: {result}")
         return True
     except Exception as exc:  # noqa: BLE001 - this is a smoke test, report anything that goes wrong
         print(f"[WhatsApp] FAIL — {exc}")
@@ -78,12 +80,13 @@ def check_s3() -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--whatsapp-to", help="Phone number (E.164) to send a real WhatsApp test message to")
+    parser.add_argument("--whatsapp-to", help="Phone number (10 digits or E.164) to send a real WhatsApp OTP test")
+    parser.add_argument("--whatsapp-template", help="Override Meta template name (defaults to WHATSAPP_OTP_TEMPLATE)")
     parser.add_argument("--fcm-token", help="Real device FCM token to push a real test notification to")
     args = parser.parse_args()
 
     results = [
-        check_whatsapp(args.whatsapp_to),
+        check_whatsapp(args.whatsapp_to, args.whatsapp_template),
         check_fcm(args.fcm_token),
         check_s3(),
     ]

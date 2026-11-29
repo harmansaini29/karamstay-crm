@@ -11,7 +11,7 @@ from app.core.notify.fcm import is_configured as is_fcm_configured
 from app.core.notify.fcm import send_otp_push
 from app.core.notify.sms import is_sms_configured, send_sms
 from app.core.notify.whatsapp import is_configured as is_whatsapp_configured
-from app.core.notify.whatsapp import send_template_message
+from app.core.notify.whatsapp import send_otp_template
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -107,20 +107,16 @@ class AuthService:
             )
         self.db.commit()
 
+        is_prod = settings.environment.strip().lower() == "production"
         delivered = False
         if is_whatsapp_configured():
             try:
-                send_template_message(
+                whatsapp_res = send_otp_template(
                     to=canonical_phone,
+                    code=code,
                     template_name=get_whatsapp_template(self.db, KEY_WHATSAPP_OTP_TEMPLATE),
-                    components=[
-                        {
-                            "type": "body",
-                            "parameters": [{"type": "text", "text": code}],
-                        },
-                    ],
                 )
-                delivered = True
+                delivered = whatsapp_res.get("status") == "sent"
             except Exception as exc:
                 logger.warning("WhatsApp send failed for %s: %s", canonical_phone, exc)
 
@@ -152,14 +148,17 @@ class AuthService:
                 logger.warning("SMS send failed for %s: %s", canonical_phone, exc)
 
         if not delivered:
-            logger.warning(
-                "Neither WhatsApp nor SMS gateway configured or delivered. Test OTP for %s (%s): %s",
-                tenant.name,
-                canonical_phone,
-                code,
-            )
+            if is_prod:
+                logger.error("Failed to deliver production OTP via WhatsApp/FCM/SMS for tenant_id=%s", tenant.id)
+            else:
+                logger.warning(
+                    "Neither WhatsApp nor SMS gateway configured or delivered. Test OTP for %s (%s): %s",
+                    tenant.name,
+                    canonical_phone,
+                    code,
+                )
 
-        return code if not delivered else None
+        return None if (is_prod or delivered) else code
 
     def verify_otp(self, phone: str, code: str) -> TokenPairResponse:
         now = utc_now()
@@ -170,8 +169,9 @@ class AuthService:
         if otp is None and lookup_phone != phone:
             otp = self.repository.get_latest_active_otp(phone, now)
 
+        is_prod = settings.environment.strip().lower() == "production"
         is_gateway_active = is_whatsapp_configured() or is_sms_configured()
-        is_dev_bypass = not is_gateway_active and code == "123456"
+        is_dev_bypass = (not is_prod) and (not is_gateway_active) and code == "123456"
 
         if otp is None and not is_dev_bypass:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired OTP")

@@ -90,7 +90,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
         setCode(newDevOtp);
         showToast(`Testing OTP: ${newDevOtp}`, 'success');
       } else {
-        showToast('New verification code sent via SMS', 'success');
+        showToast('New verification code sent', 'success');
       }
       setCooldown(30);
     } catch (err: any) {

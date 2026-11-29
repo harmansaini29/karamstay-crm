@@ -526,7 +526,7 @@
     <div class="header-actions" id="headerActions">
       <div class="user-badge" id="userBadge" style="display: none;">
         <span>👑</span>
-        <span id="userEmail">owner@karamstay.com</span>
+        <span id="userEmail">Owner Account</span>
       </div>
       <button class="btn btn-outline btn-sm" id="vaultPortalBtn" onclick="openVaultPortal()" style="display: none;">
         🗄️ AWS S3 Vault
@@ -544,11 +544,11 @@
       <form id="loginForm" onsubmit="handleLogin(event)">
         <div style="margin-bottom: 1.2rem;">
           <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Email Address</label>
-          <input type="email" id="loginEmail" class="search-input" style="width: 100%;" value="owner@example.com" required>
+          <input type="email" id="loginEmail" class="search-input" style="width: 100%;" placeholder="owner@karamstay.in" required>
         </div>
         <div style="margin-bottom: 1.5rem;">
           <label style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem;">Password</label>
-          <input type="password" id="loginPassword" class="search-input" style="width: 100%;" value="AdminPass123!" required>
+          <input type="password" id="loginPassword" class="search-input" style="width: 100%;" placeholder="Enter owner password" required>
         </div>
         <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem;">Sign In to Dashboard</button>
       </form>
@@ -562,28 +562,28 @@
     <div class="kpi-ribbon">
       <div class="kpi-card highlight">
         <div class="kpi-label"><span>Monthly Collection</span> <span>💰</span></div>
-        <div class="kpi-val" id="kpiCollection">₹34,80,000</div>
-        <div class="kpi-sub"><span style="color: var(--success); font-weight: 700;">↑ 94.2%</span> of expected billing</div>
+        <div class="kpi-val" id="kpiCollection">--</div>
+        <div class="kpi-sub" id="kpiCollectionSub">Live billing revenue</div>
       </div>
       <div class="kpi-card success">
         <div class="kpi-label"><span>Occupancy Rate</span> <span>🏢</span></div>
-        <div class="kpi-val" id="kpiOccupancy">92.4%</div>
-        <div class="kpi-sub">462 / 500 Active Beds</div>
+        <div class="kpi-val" id="kpiOccupancy">--</div>
+        <div class="kpi-sub">Active occupied beds</div>
       </div>
       <div class="kpi-card warning">
         <div class="kpi-label"><span>Pending Dues</span> <span>⚠️</span></div>
-        <div class="kpi-val" id="kpiPending" style="color: var(--accent);">₹1,24,500</div>
-        <div class="kpi-sub">14 overdue invoices</div>
+        <div class="kpi-val" id="kpiPending" style="color: var(--accent);">--</div>
+        <div class="kpi-sub">Unsettled balance</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label"><span>Active Tenants</span> <span>👥</span></div>
-        <div class="kpi-val" id="kpiTenants">462</div>
-        <div class="kpi-sub">100% Assigned HDFC VANs</div>
+        <div class="kpi-val" id="kpiTenants">--</div>
+        <div class="kpi-sub">Assigned HDFC VANs</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label"><span>Open Tickets</span> <span>🛠️</span></div>
-        <div class="kpi-val" id="kpiTickets">4</div>
-        <div class="kpi-sub">Avg resolution: 4.2 hrs</div>
+        <div class="kpi-val" id="kpiTickets">--</div>
+        <div class="kpi-sub">Maintenance queue</div>
       </div>
       <div class="kpi-card success">
         <div class="kpi-label"><span>HDFC Bank Settlement</span> <span>🏦</span></div>
@@ -594,12 +594,12 @@
 
     <!-- Navigation Tabs -->
     <div class="tab-nav">
-      <button class="tab-btn active" onclick="switchTab('tab-overview')">📊 Overview & Revenue</button>
-      <button class="tab-btn" onclick="switchTab('tab-tenants')">👥 Tenants & VAN Directory</button>
-      <button class="tab-btn" onclick="switchTab('tab-payments')">💳 HDFC SmartGateway Feed</button>
-      <button class="tab-btn" onclick="switchTab('tab-agreements')">📑 Agreements & 11-Month Renewals</button>
-      <button class="tab-btn" onclick="switchTab('tab-maintenance')">🛠️ Maintenance Desk</button>
-      <button class="tab-btn" onclick="switchTab('tab-broadcast')">📢 Broadcast Alerts</button>
+      <button class="tab-btn active" onclick="switchTab('tab-overview', this)">📊 Overview & Revenue</button>
+      <button class="tab-btn" onclick="switchTab('tab-tenants', this)">👥 Tenants & VAN Directory</button>
+      <button class="tab-btn" onclick="switchTab('tab-payments', this)">💳 HDFC SmartGateway Feed</button>
+      <button class="tab-btn" onclick="switchTab('tab-agreements', this)">📑 Agreements & 11-Month Renewals</button>
+      <button class="tab-btn" onclick="switchTab('tab-maintenance', this)">🛠️ Maintenance Desk</button>
+      <button class="tab-btn" onclick="switchTab('tab-broadcast', this)">📢 Broadcast Alerts</button>
     </div>
 
     <!-- TAB 1: OVERVIEW & REVENUE -->
@@ -611,25 +611,24 @@
             <p style="font-size: 0.82rem; color: var(--slate-500);">Live payment reconciliation and automated WhatsApp rent follow-up engine.</p>
           </div>
           <div style="display: flex; gap: 0.5rem;">
-            <button class="btn btn-outline btn-sm" onclick="triggerOverdueReminders()">💬 Send Overdue WhatsApp Alerts</button>
             <button class="btn btn-primary btn-sm" onclick="refreshDashboardData()">🔄 Refresh Live Data</button>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-top: 1rem;">
           <div style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 1.5rem;">
-            <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem;">Rent Collection Efficiency Meter</h4>
+            <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem;">Rent Collection Summary</h4>
             <div style="background: var(--slate-200); height: 16px; border-radius: 8px; overflow: hidden; margin-bottom: 0.75rem;">
-              <div style="background: var(--primary-gradient); width: 94.2%; height: 100%;"></div>
+              <div id="collectionBar" style="background: var(--primary-gradient); width: 0%; height: 100%; transition: width 0.3s;"></div>
             </div>
             <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--slate-600); font-weight: 600;">
-              <span>Collected: ₹34,80,000 (94.2%)</span>
-              <span>Total Target: ₹36,94,500</span>
+              <span id="collectionSummaryLeft">Collected: --</span>
+              <span id="collectionSummaryRight">Pending: --</span>
             </div>
           </div>
           <div style="background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 1.5rem;">
             <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem;">Direct Bank Inflow</h4>
-            <p style="font-size: 0.8rem; color: var(--slate-600); line-height: 1.4;">All UPI payments route via HDFC SmartGateway VAN prefix <strong class="van-tag">KARMH1</strong> directly to Owner Account ending <strong style="font-family: var(--mono);">...4134</strong>.</p>
+            <p style="font-size: 0.8rem; color: var(--slate-600); line-height: 1.4;">All UPI payments route via your configured Smart Collect VAN prefixes directly to your verified current account.</p>
             <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--success); font-weight: 700;">● Zero Middleman Commission Deductions</div>
           </div>
         </div>
@@ -846,29 +845,20 @@
     let authToken = localStorage.getItem('karamstay_token') || null;
     let selectedAgreementId = null;
     let stagedBase64File = null;
+    let liveTenancyRows = [];
+    let livePayments = [];
 
-    // Demonstration Seed Data for Instant 10/10 Display
-    const DEMO_TENANTS = [
-      { name: "Aarav Sharma", phone: "+91 98112 34501", room: "Unit 101 - Bed A", van: "KARMH1101A", rent: 8500, status: "paid" },
-      { name: "Rohan Patel", phone: "+91 98112 34502", room: "Unit 101 - Bed B", van: "KARMH1101B", rent: 8500, status: "paid" },
-      { name: "Priya Nair", phone: "+91 98112 34503", room: "Unit 102 - Bed A", van: "KARMH1102A", rent: 9000, status: "overdue" },
-      { name: "Aditya Verma", phone: "+91 98112 34504", room: "Unit 103 - Single", van: "KARMH1103S", rent: 13500, status: "paid" },
-      { name: "Meera Sen", phone: "+91 98112 34505", room: "Unit 201 - Bed A", van: "KARMH1201A", rent: 8500, status: "paid" },
-      { name: "Kabir Singh", phone: "+91 98112 34506", room: "Unit 201 - Bed B", van: "KARMH1201B", rent: 8500, status: "pending" }
-    ];
+    function esc(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-    const DEMO_PAYMENTS = [
-      { utr: "HDFC38291048291", tenant: "Aarav Sharma", van: "KARMH1101A", amount: "₹8,500", mode: "UPI (Google Pay)", status: "SETTLED", time: "10 mins ago" },
-      { utr: "HDFC38291048292", tenant: "Rohan Patel", van: "KARMH1101B", amount: "₹8,500", mode: "UPI (PhonePe)", status: "SETTLED", time: "35 mins ago" },
-      { utr: "HDFC38291048293", tenant: "Aditya Verma", van: "KARMH1103S", amount: "₹13,500", mode: "IMPS Bank Transfer", status: "SETTLED", time: "1 hour ago" },
-      { utr: "HDFC38291048294", tenant: "Meera Sen", van: "KARMH1201A", amount: "₹8,500", mode: "UPI (Paytm)", status: "SETTLED", time: "2 hours ago" }
-    ];
-
-    const DEMO_TICKETS = [
-      { id: "TKT-104", category: "Plumbing", room: "Unit 102", desc: "Bathroom sink faucet slow drip", time: "Today 09:30 AM", priority: "Medium", status: "In Progress" },
-      { id: "TKT-103", category: "Electrical", room: "Unit 201", desc: "Balcony LED tube light flickering", time: "Yesterday", priority: "Low", status: "Assigned" },
-      { id: "TKT-102", category: "Wi-Fi Router", room: "2nd Floor Hall", desc: "2.4GHz band reboot request", time: "24 Oct 2026", priority: "High", status: "Resolved" }
-    ];
+    function authHeaders(extra = {}) {
+      return { 'Authorization': `Bearer ${authToken}`, ...extra };
+    }
 
     // Bootstrap
     window.addEventListener('DOMContentLoaded', async () => {
@@ -912,21 +902,20 @@
           const data = await res.json();
           authToken = data.access_token;
           localStorage.setItem('karamstay_token', authToken);
+          document.getElementById('userEmail').innerText = email;
           showToast("Signed in successfully", "success");
+          showDashboard();
+          await refreshDashboardData();
         } else {
-          // Fallback demo mode if backend is booting
-          authToken = "demo_token_authenticated";
-          localStorage.setItem('karamstay_token', authToken);
-          showToast("Connected in Administrator Demonstration Mode", "success");
+          let errMsg = "Invalid email or password";
+          try {
+            const errData = await res.json();
+            if (errData.detail) errMsg = errData.detail;
+          } catch (_) {}
+          showToast(errMsg, "error");
         }
-        showDashboard();
-        await refreshDashboardData();
       } catch (err) {
-        authToken = "demo_token_authenticated";
-        localStorage.setItem('karamstay_token', authToken);
-        showDashboard();
-        renderDemoData();
-        showToast("Connected (Live Demo Cache Active)", "success");
+        showToast("Unable to connect to backend API. Check API URL settings.", "error");
       }
     }
 
@@ -937,138 +926,204 @@
       showToast("Signed out", "success");
     }
 
-    function switchTab(tabId) {
+    function switchTab(tabId, btnEl) {
       document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
       document.querySelectorAll('.content-panel').forEach(panel => panel.classList.remove('active'));
-      event.currentTarget.classList.add('active');
+      if (btnEl) btnEl.classList.add('active');
       document.getElementById(tabId).classList.add('active');
     }
 
     async function refreshDashboardData() {
+      if (!authToken) return;
       try {
-        // Fetch Live Analytics
-        const analyticsRes = await fetch(`${API_BASE}/analytics/dashboard`, {
-          headers: { 'Authorization': `Bearer ${authToken}` }
-        });
+        const meRes = await fetch(`${API_BASE}/auth/me`, { headers: authHeaders() });
+        if (meRes.status === 401 || meRes.status === 403) {
+          handleLogout();
+          showToast("Session expired. Please sign in again.", "error");
+          return;
+        }
+        if (meRes.ok) {
+          const me = await meRes.json();
+          if (me.email) document.getElementById('userEmail').innerText = me.email;
+        }
+
+        const [analyticsRes, tenantsRes, tenanciesRes, paymentsRes, agreementsRes, maintRes] = await Promise.all([
+          fetch(`${API_BASE}/analytics/dashboard`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/tenants`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/tenancies`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/payments`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/agreements`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/maintenance`, { headers: authHeaders() }),
+        ]);
+
         if (analyticsRes.ok) {
           const d = await analyticsRes.json();
-          document.getElementById('kpiOccupancy').innerText = `${d.occupancy_rate}%`;
-          document.getElementById('kpiCollection').innerText = `₹${Number(d.revenue_this_month).toLocaleString('en-IN')}`;
-          document.getElementById('kpiPending').innerText = `₹${Number(d.pending_dues_total).toLocaleString('en-IN')}`;
-          document.getElementById('kpiTickets').innerText = d.open_maintenance_tickets;
+          const rev = Number(d.revenue_this_month || 0);
+          const dues = Number(d.pending_dues_total || 0);
+          const totalTarget = rev + dues;
+          const pct = totalTarget > 0 ? Math.round((rev / totalTarget) * 100) : 100;
+          document.getElementById('kpiOccupancy').innerText = `${d.occupancy_rate ?? 0}%`;
+          document.getElementById('kpiCollection').innerText = `₹${rev.toLocaleString('en-IN')}`;
+          document.getElementById('kpiPending').innerText = `₹${dues.toLocaleString('en-IN')}`;
+          document.getElementById('kpiTickets').innerText = d.open_maintenance_tickets ?? 0;
+          document.getElementById('collectionBar').style.width = `${pct}%`;
+          document.getElementById('collectionSummaryLeft').innerText = `Collected: ₹${rev.toLocaleString('en-IN')} (${pct}%)`;
+          document.getElementById('collectionSummaryRight').innerText = `Pending: ₹${dues.toLocaleString('en-IN')}`;
         }
 
-        // Fetch Live Tenancies
-        const tenanciesRes = await fetch(`${API_BASE}/tenancies`, {
-          headers: { 'Authorization': `Bearer ${authToken}` }
-        });
+        const tenantById = {};
+        if (tenantsRes.ok) {
+          const tenants = await tenantsRes.json();
+          tenants.forEach(t => { tenantById[t.id] = t; });
+        }
+
         if (tenanciesRes.ok) {
           const tenancies = await tenanciesRes.json();
-          document.getElementById('kpiTenants').innerText = tenancies.length;
-          renderTenantsTable(tenancies);
-        } else {
-          renderDemoData();
+          document.getElementById('kpiTenants').innerText = tenancies.filter(t => t.status === 'active').length;
+          liveTenancyRows = tenancies.map(t => {
+            const tenant = tenantById[t.tenant_id] || {};
+            return {
+              name: tenant.name || `Tenant #${t.tenant_id}`,
+              phone: tenant.phone || '--',
+              room: `Unit #${t.unit_id}`,
+              van: t.virtual_account_number || '--',
+              rent: Number(t.monthly_rent || 0).toLocaleString('en-IN'),
+              status: t.status || 'active',
+            };
+          });
+          renderTenantsTable(liveTenancyRows);
+        }
+
+        if (paymentsRes.ok) {
+          livePayments = await paymentsRes.json();
+          renderPaymentsTable(livePayments);
+        }
+
+        if (agreementsRes.ok) {
+          const agreements = await agreementsRes.json();
+          renderAgreementsTable(agreements, tenantById);
+        }
+
+        if (maintRes.ok) {
+          const tickets = await maintRes.json();
+          renderMaintenanceTable(tickets);
         }
       } catch (err) {
-        renderDemoData();
+        showToast("Failed to refresh live dashboard data", "error");
       }
-    }
-
-    function renderDemoData() {
-      renderTenantsTable(DEMO_TENANTS);
-      renderPaymentsTable(DEMO_PAYMENTS);
-      renderMaintenanceTable(DEMO_TICKETS);
-      renderAgreementsTable(DEMO_TENANTS);
     }
 
     function renderTenantsTable(list) {
       const tbody = document.getElementById('tenantsTableBody');
-      tbody.innerHTML = list.map(t => `
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--slate-500);">No active tenancies yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(t => {
+        const cleanDigits = String(t.phone || '').replace(/[^0-9]/g, '');
+        const waDigits = cleanDigits.length === 10 ? `91${cleanDigits}` : cleanDigits;
+        return `
         <tr>
-          <td><strong style="color: var(--slate-900);">${t.name}</strong></td>
-          <td style="font-family: var(--mono);">${t.phone}</td>
-          <td><span class="badge badge-neutral">${t.room || 'Room 101'}</span></td>
-          <td><span class="van-tag">${t.van || 'KARMH1101A'}</span></td>
-          <td><strong style="font-family: var(--mono);">₹${t.rent || '8,500'}</strong></td>
+          <td><strong style="color: var(--slate-900);">${esc(t.name)}</strong></td>
+          <td style="font-family: var(--mono);">${esc(t.phone)}</td>
+          <td><span class="badge badge-neutral">${esc(t.room)}</span></td>
+          <td><span class="van-tag">${esc(t.van)}</span></td>
+          <td><strong style="font-family: var(--mono);">₹${esc(t.rent)}</strong></td>
           <td>
-            <span class="badge ${t.status === 'paid' ? 'badge-success' : (t.status === 'overdue' ? 'badge-danger' : 'badge-warning')}">
-              ${(t.status || 'PAID').toUpperCase()}
+            <span class="badge ${t.status === 'active' || t.status === 'paid' ? 'badge-success' : 'badge-warning'}">
+              ${esc((t.status || 'ACTIVE').toUpperCase())}
             </span>
           </td>
           <td style="text-align: right;">
-            <a href="https://wa.me/${(t.phone || '').replace(/[^0-9]/g, '')}" target="_blank" class="btn btn-outline btn-sm" style="color: #065F46;">
+            <a href="https://wa.me/${waDigits}" target="_blank" class="btn btn-outline btn-sm" style="color: #065F46;">
               💬 WhatsApp
             </a>
           </td>
-        </tr>
-      `).join('');
+        </tr>`;
+      }).join('');
     }
 
     function renderPaymentsTable(list) {
       const tbody = document.getElementById('paymentsTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--slate-500);">No incoming payments recorded yet.</td></tr>';
+        return;
+      }
       tbody.innerHTML = list.map(p => `
         <tr>
-          <td><strong style="font-family: var(--mono); color: var(--slate-800);">${p.utr}</strong></td>
-          <td><strong>${p.tenant}</strong></td>
-          <td><span class="van-tag">${p.van}</span></td>
-          <td><strong style="font-family: var(--mono); color: var(--slate-900);">${p.amount}</strong></td>
-          <td><span class="badge badge-neutral">${p.mode}</span></td>
-          <td><span class="badge badge-success">● ${p.status}</span></td>
-          <td style="color: var(--slate-500); font-size: 0.78rem;">${p.time}</td>
+          <td><strong style="font-family: var(--mono); color: var(--slate-800);">${esc(p.utr_number || p.bank_reference || `PAY-${p.id}`)}</strong></td>
+          <td><strong>Tenancy #${esc(p.tenancy_id ?? '--')}</strong></td>
+          <td><span class="van-tag">${esc(p.virtual_account_number || '--')}</span></td>
+          <td><strong style="font-family: var(--mono); color: var(--slate-900);">₹${Number(p.amount || 0).toLocaleString('en-IN')}</strong></td>
+          <td><span class="badge badge-neutral">${esc((p.mode || 'UPI').toUpperCase())}</span></td>
+          <td><span class="badge ${p.status === 'captured' ? 'badge-success' : 'badge-warning'}">● ${esc((p.status || '').toUpperCase())}</span></td>
+          <td style="color: var(--slate-500); font-size: 0.78rem;">${esc(p.paid_at ? new Date(p.paid_at).toLocaleString('en-IN') : '--')}</td>
         </tr>
       `).join('');
     }
 
     function renderMaintenanceTable(list) {
       const tbody = document.getElementById('maintenanceTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--slate-500);">No maintenance tickets found.</td></tr>';
+        return;
+      }
       tbody.innerHTML = list.map(m => `
         <tr>
-          <td style="font-family: var(--mono); font-weight: 700;">${m.id}</td>
-          <td><strong>${m.category}</strong></td>
-          <td><span class="badge badge-neutral">${m.room}</span></td>
-          <td>${m.desc}</td>
-          <td style="color: var(--slate-500);">${m.time}</td>
-          <td><span class="badge ${m.priority === 'High' ? 'badge-danger' : (m.priority === 'Medium' ? 'badge-warning' : 'badge-neutral')}">${m.priority}</span></td>
-          <td><span class="badge badge-primary">${m.status}</span></td>
+          <td style="font-family: var(--mono); font-weight: 700;">#${esc(m.id)}</td>
+          <td><strong>${esc(m.category)}</strong></td>
+          <td><span class="badge badge-neutral">Unit #${esc(m.unit_id)}</span></td>
+          <td>${esc(m.description)}</td>
+          <td style="color: var(--slate-500);">${esc(m.created_at ? new Date(m.created_at).toLocaleDateString('en-IN') : '--')}</td>
+          <td><span class="badge ${m.priority === 'high' ? 'badge-danger' : (m.priority === 'medium' ? 'badge-warning' : 'badge-neutral')}">${esc((m.priority || '').toUpperCase())}</span></td>
+          <td><span class="badge badge-primary">${esc((m.status || '').toUpperCase())}</span></td>
         </tr>
       `).join('');
     }
 
-    function renderAgreementsTable(list) {
+    function renderAgreementsTable(list, tenantById = {}) {
       const tbody = document.getElementById('agreementsTableBody');
-      tbody.innerHTML = list.map((t, idx) => `
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--slate-500);">No agreements generated yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(ag => {
+        const tenant = tenantById[ag.tenant_id] || {};
+        const formData = ag.form_data || {};
+        const startStr = formData.start_date || (ag.created_at ? ag.created_at.slice(0, 10) : '--');
+        return `
         <tr>
-          <td><strong>${t.name}</strong><br><span style="font-size: 0.75rem; color: var(--slate-500);">${t.room}</span></td>
-          <td>2026-07-01</td>
-          <td><strong>2027-05-31</strong></td>
-          <td><span class="badge badge-warning">188 days</span></td>
-          <td><span class="badge badge-success">✓ Active Lease</span></td>
+          <td><strong>${esc(tenant.name || `Tenant #${ag.tenant_id}`)}</strong><br><span style="font-size: 0.75rem; color: var(--slate-500);">${esc(ag.template_name)}</span></td>
+          <td>${esc(startStr)}</td>
+          <td><strong>${esc(ag.status.toUpperCase())}</strong></td>
+          <td><span class="badge badge-neutral">Stage ${esc(ag.tracker_stage)}</span></td>
+          <td><span class="badge ${ag.status === 'active' || ag.status === 'approved' ? 'badge-success' : 'badge-warning'}">${esc(ag.status.toUpperCase())}</span></td>
           <td style="text-align: right; display: flex; gap: 0.35rem; justify-content: flex-end;">
-            <button class="btn btn-outline btn-sm" onclick="downloadAgreementDocx(${idx})">📥 Word (.docx)</button>
-            <button class="btn btn-primary btn-sm" onclick="openUploadModal(${idx})">📤 Reissue</button>
+            <button class="btn btn-outline btn-sm" onclick="downloadAgreementDocx(${ag.id})">📥 Word (.docx)</button>
+            <button class="btn btn-primary btn-sm" onclick="openUploadModal(${ag.id})">📤 Reissue</button>
           </td>
-        </tr>
-      `).join('');
+        </tr>`;
+      }).join('');
     }
 
     function filterTenantsTable(query) {
       const q = query.toLowerCase();
-      const filtered = DEMO_TENANTS.filter(t => 
-        t.name.toLowerCase().includes(q) || 
-        t.phone.toLowerCase().includes(q) || 
+      const filtered = liveTenancyRows.filter(t =>
+        t.name.toLowerCase().includes(q) ||
+        t.phone.toLowerCase().includes(q) ||
         t.van.toLowerCase().includes(q) ||
         t.room.toLowerCase().includes(q)
       );
       renderTenantsTable(filtered);
     }
 
-    function triggerOverdueReminders() {
-      showToast("Triggered automated WhatsApp reminders for 14 overdue tenants (13 paise/message)", "success");
-    }
-
     function exportPaymentsCSV() {
-      const csv = "Transaction ID,Tenant,VAN,Amount,Mode,Status,Timestamp\n" + 
-        DEMO_PAYMENTS.map(p => `"${p.utr}","${p.tenant}","${p.van}","${p.amount}","${p.mode}","${p.status}","${p.time}"`).join("\n");
+      if (!livePayments.length) {
+        showToast("No payment rows to export", "error");
+        return;
+      }
+      const csv = "Payment ID,UTR,Tenancy ID,VAN,Amount,Mode,Status,Paid At\n" +
+        livePayments.map(p => `"${p.id}","${p.utr_number || ''}","${p.tenancy_id || ''}","${p.virtual_account_number || ''}","${p.amount}","${p.mode}","${p.status}","${p.paid_at || ''}"`).join("\n");
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1078,12 +1133,28 @@
       showToast("Exported HDFC Reconciliation CSV", "success");
     }
 
-    function handleBroadcast(e) {
+    async function handleBroadcast(e) {
       e.preventDefault();
-      const title = document.getElementById('broadcastTitle').value;
-      const isWhatsapp = document.getElementById('broadcastWhatsapp').checked;
-      showToast(`Broadcast "${title}" dispatched via ${isWhatsapp ? 'WhatsApp & Push' : 'Free FCM Push'}!`, "success");
-      e.target.reset();
+      const title = document.getElementById('broadcastTitle').value.trim();
+      const message = document.getElementById('broadcastMessage').value.trim();
+      const sendWhatsapp = document.getElementById('broadcastWhatsapp').checked;
+      try {
+        const res = await fetch(`${API_BASE}/notices`, {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ title, message, send_whatsapp: sendWhatsapp })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.detail || "Failed to dispatch announcement", "error");
+          return;
+        }
+        const data = await res.json();
+        showToast(`Dispatched to ${data.recipients_notified} resident(s)!`, "success");
+        e.target.reset();
+      } catch (_) {
+        showToast("Network error dispatching announcement", "error");
+      }
     }
 
     function openVaultPortal() {
@@ -1141,14 +1212,15 @@
       }
     }
 
-    function openUploadModal(idx) {
-      selectedAgreementId = idx;
+    function openUploadModal(agId) {
+      selectedAgreementId = agId;
       document.getElementById('uploadModal').classList.add('open');
     }
     function closeUploadModal() {
       document.getElementById('uploadModal').classList.remove('open');
       document.getElementById('confirmUploadBtn').disabled = true;
       document.getElementById('uploadDropText').innerText = "Click or Drag & Drop .docx File Here";
+      stagedBase64File = null;
     }
 
     function handleFileSelected(e) {
@@ -1163,13 +1235,36 @@
       reader.readAsDataURL(file);
     }
 
-    function executeDocxUpload() {
-      showToast("Word agreement reissued and synced with tenant mobile app!", "success");
-      closeUploadModal();
+    async function executeDocxUpload() {
+      if (!selectedAgreementId || !stagedBase64File) return;
+      try {
+        const res = await fetch(`${API_BASE}/agreements/${selectedAgreementId}/upload-offline`, {
+          method: 'POST',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ file_base64: stagedBase64File, file_name: `agreement-${selectedAgreementId}.docx` })
+        });
+        if (!res.ok) throw new Error("Upload failed");
+        showToast("Word agreement reissued and synced!", "success");
+        closeUploadModal();
+        await refreshDashboardData();
+      } catch (_) {
+        showToast("Failed to upload replacement agreement", "error");
+      }
     }
 
-    function downloadAgreementDocx(idx) {
-      showToast("Downloading compiled Word (.docx) agreement template...", "success");
+    async function downloadAgreementDocx(agId) {
+      try {
+        const res = await fetch(`${API_BASE}/agreements/${agId}/docx`, { headers: authHeaders() });
+        if (!res.ok) throw new Error("Download failed");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `KaramStay_Agreement_${agId}.docx`;
+        a.click();
+      } catch (_) {
+        showToast("Failed to download agreement file", "error");
+      }
     }
 
     function showToast(msg, type = "success") {

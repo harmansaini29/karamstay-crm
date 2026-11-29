@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     whatsapp_cloud_api_token: str | None = None
     whatsapp_phone_number_id: str | None = None
     whatsapp_api_base_url: str = "https://graph.facebook.com/v20.0"
+    whatsapp_template_language: str = "en_US"
+    whatsapp_otp_button_enabled: bool = False
 
     firebase_service_account_json: str | None = None
     firebase_service_account_file: str | None = None
@@ -38,7 +40,7 @@ class Settings(BaseSettings):
     fast2sms_api_key: str | None = None
     msg91_auth_key: str | None = None
     msg91_sender_id: str | None = None
-    whatsapp_otp_template: str = "karamstay_otp_verification"
+    whatsapp_otp_template: str = "karamstay_otp_login"
 
     rate_limit_enabled: bool = True
 

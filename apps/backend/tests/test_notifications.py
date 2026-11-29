@@ -207,3 +207,50 @@ def test_non_owner_cannot_broadcast_notice(client, db_session):
         json={"title": "Test", "message": "Test message"},
     )
     assert response.status_code == 403
+
+
+def test_whatsapp_phone_normalization_and_sanitization(monkeypatch):
+    from app.core.config import settings
+    from app.core.notify.whatsapp import normalize_whatsapp_phone, send_otp_template, send_template_message
+
+    assert normalize_whatsapp_phone("+91 98100-00010") == "919810000010"
+    assert normalize_whatsapp_phone("9810000010") == "919810000010"
+    assert normalize_whatsapp_phone("09810000010") == "919810000010"
+    assert normalize_whatsapp_phone("919810000010") == "919810000010"
+
+    calls: list[dict] = []
+
+    class _FakeResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"messages": [{"id": "wamid.test"}]}
+
+    def fake_post(url, json, headers, timeout):
+        calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
+        return _FakeResp()
+
+    monkeypatch.setattr(settings, "whatsapp_cloud_api_token", "token-123")
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "999888777")
+    monkeypatch.setattr(settings, "whatsapp_template_language", "en")
+    monkeypatch.setattr("app.core.notify.whatsapp.httpx.post", fake_post)
+
+    send_template_message(
+        to="9810000010",
+        template_name="karamstay_generic_notice",
+        components=[{"type": "body", "parameters": [{"type": "text", "text": "Line 1\n\tLine   2"}]}],
+    )
+    assert calls[0]["json"]["to"] == "919810000010"
+    assert calls[0]["json"]["template"]["language"] == {"code": "en"}
+    assert calls[0]["json"]["template"]["components"][0]["parameters"][0]["text"] == "Line 1 Line 2"
+
+    send_otp_template(to="+919810000010", code="654321", template_name="karamstay_otp_login", include_copy_button=True)
+    otp_components = calls[1]["json"]["template"]["components"]
+    assert otp_components[0]["parameters"][0]["text"] == "654321"
+    assert otp_components[1] == {
+        "type": "button",
+        "sub_type": "url",
+        "index": "0",
+        "parameters": [{"type": "text", "text": "654321"}],
+    }

@@ -15,9 +15,9 @@ const BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
   'https://api.karamstay.in/api/v1';
-// Mock mode is enabled by default during local development unless explicitly set to 'false'.
-// When an AWS backend is configured, set EXPO_PUBLIC_MOCK_API=false in .env.
-const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_API !== 'false';
+// Mock mode is strictly opt-in: it only turns on when EXPO_PUBLIC_MOCK_API is explicitly
+// 'true' (e.g. via local apps/mobile/.env). Production builds always hit BASE_URL.
+const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_API === 'true';
 
 // Base Axios instance
 export const apiClient = axios.create({

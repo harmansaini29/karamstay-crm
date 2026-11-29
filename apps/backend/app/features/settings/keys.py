@@ -24,7 +24,7 @@ DEFAULTS: dict[str, str] = {
     KEY_LATE_FEE_PERCENT_PER_DAY: str(app_settings.late_fee_percent_per_day),
     KEY_AGREEMENT_REMINDER_DAYS: json.dumps([30, 15, 7, 1]),
     KEY_BRAND_NAME: app_settings.app_name,
-    KEY_WHATSAPP_OTP_TEMPLATE: "karamstay_otp_login",
+    KEY_WHATSAPP_OTP_TEMPLATE: app_settings.whatsapp_otp_template,
     KEY_WHATSAPP_PAYMENT_CONFIRMATION_TEMPLATE: "karamstay_payment_confirmation",
     KEY_WHATSAPP_GENERIC_NOTICE_TEMPLATE: "karamstay_generic_notice",
     KEY_OWNER_UPI_VPA: "",
@@ -36,7 +36,12 @@ DEFAULTS: dict[str, str] = {
 
 
 def get_value(db: Session, key: str) -> str:
-    return SettingsRepository(db).get(key) or DEFAULTS[key]
+    stored = SettingsRepository(db).get(key)
+    if stored:
+        return stored
+    if key == KEY_WHATSAPP_OTP_TEMPLATE:
+        return app_settings.whatsapp_otp_template
+    return DEFAULTS[key]
 
 
 def get_late_fee_config(db: Session) -> tuple[int, Decimal]:
