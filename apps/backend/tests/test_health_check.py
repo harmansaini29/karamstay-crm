@@ -760,11 +760,30 @@ def test_public_compliance_pages_serve_html(client):
         "/privacy-policy": "DPDP Act, 2023",
         "/terms": "Terms &amp; Conditions",
         "/refund-policy": "Refund &amp; Cancellation Policy",
-        "/contact": "Contact Us &amp; Grievance Redressal",
+        "/contact": "karamstay@gmail.com",
     }
     for path, marker in expected_pages.items():
         res = client.get(path)
         assert res.status_code == 200, f"Failed serving {path}"
         assert marker in res.text, f"Missing marker '{marker}' on {path}"
+
+    contact_res = client.get("/contact")
+    assert "Jasmeet Singh Saini" in contact_res.text
+    assert "+91 98331 11626" in contact_res.text
+
+
+def test_production_hides_openapi_docs(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.core.config import settings
+    from app.main import create_app
+
+    monkeypatch.setattr(settings, "environment", "production")
+    prod_app = create_app()
+    assert prod_app.docs_url is None
+    assert prod_app.openapi_url is None
+    prod_client = TestClient(prod_app)
+    assert prod_client.get("/docs").status_code == 404
+    assert prod_client.get("/openapi.json").status_code == 404
 
 

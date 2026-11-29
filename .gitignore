@@ -43,6 +43,12 @@ pnpm-debug.log*
 !.env.example
 !.env.production.example
 
+# Generated Lightsail Runtime Config & Certs
+infra/docker-compose/active-nginx.conf
+infra/docker-compose/certbot_conf/
+infra/docker-compose/certbot_www/
+infra/docker-compose/backups/
+
 # ==========================================
 # IDE / Editors
 # ==========================================

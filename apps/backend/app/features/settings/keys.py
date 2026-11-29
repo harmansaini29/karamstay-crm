@@ -29,9 +29,9 @@ DEFAULTS: dict[str, str] = {
     KEY_WHATSAPP_GENERIC_NOTICE_TEMPLATE: "karamstay_generic_notice",
     KEY_OWNER_UPI_VPA: "",
     KEY_PAYEE_NAME: app_settings.app_name,
-    KEY_GRIEVANCE_OFFICER_NAME: "",
-    KEY_GRIEVANCE_OFFICER_EMAIL: "",
-    KEY_GRIEVANCE_OFFICER_PHONE: "",
+    KEY_GRIEVANCE_OFFICER_NAME: "Jasmeet Singh Saini",
+    KEY_GRIEVANCE_OFFICER_EMAIL: "karamstay@gmail.com",
+    KEY_GRIEVANCE_OFFICER_PHONE: "+919833111626",
 }
 
 

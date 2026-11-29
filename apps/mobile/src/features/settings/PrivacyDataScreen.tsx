@@ -161,13 +161,13 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
 
           <View style={styles.grievanceInfo}>
             <Text style={{ color: colors.text, fontWeight: '600', fontSize: font.body.fontSize }}>
-              {settings.grievance_officer_name || 'Karam Singh'}
+              {settings.grievance_officer_name || 'Jasmeet Singh Saini'}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize, marginTop: 2 }}>
-              Email: {settings.grievance_officer_email || 'grievance@karamstay.com'}
+              Email: {settings.grievance_officer_email || 'karamstay@gmail.com'}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
-              Phone: {settings.grievance_officer_phone || '+91 99999 11111'}
+              Phone: {settings.grievance_officer_phone || '+91 98331 11626'}
             </Text>
           </View>
         </Card>

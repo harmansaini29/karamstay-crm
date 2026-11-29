@@ -30,7 +30,7 @@ from app.features.tenants.models import Tenancy, Tenant
 
 logger = logging.getLogger(__name__)
 
-CARETAKER_NAME = "MR. JASMEET SINGH"
+CARETAKER_NAME = "MR. JASMEET SINGH SAINI"
 CARETAKER_ADDRESS = (
     "303/B wing, Palatial Heights, Chandivali Farm Rd, Chandivali, Powai, "
     "Mumbai, Maharashtra 400072"

@@ -23,6 +23,17 @@ if [ ! -f .env.production ]; then
     exit 1
 fi
 
+mkdir -p certbot_conf certbot_www backups
+
+# Automatically select HTTPS config if Let's Encrypt cert already exists for karamstay.in
+if [ -f "./certbot_conf/live/karamstay.in/fullchain.pem" ]; then
+    echo "🔒 SSL certificate detected — activating HTTPS Nginx configuration (nginx.ssl.conf)..."
+    cp nginx.ssl.conf active-nginx.conf
+else
+    echo "🌐 No SSL cert yet — activating HTTP bootstrap Nginx configuration (nginx.conf)..."
+    cp nginx.conf active-nginx.conf
+fi
+
 COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 
 echo "📦 [1/4] Building KaramStay backend container..."
