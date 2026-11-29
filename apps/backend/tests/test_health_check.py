@@ -753,3 +753,18 @@ def test_owner_web_portal_serves_html(client):
     assert "KaramStay Owner Portal" in res.text
     assert "Tenancy Agreements & 11-Month Renewal Countdown" in res.text
 
+
+def test_public_compliance_pages_serve_html(client):
+    expected_pages = {
+        "/": "Transparent Accommodation Plans",
+        "/privacy-policy": "DPDP Act, 2023",
+        "/terms": "Terms &amp; Conditions",
+        "/refund-policy": "Refund &amp; Cancellation Policy",
+        "/contact": "Contact Us &amp; Grievance Redressal",
+    }
+    for path, marker in expected_pages.items():
+        res = client.get(path)
+        assert res.status_code == 200, f"Failed serving {path}"
+        assert marker in res.text, f"Missing marker '{marker}' on {path}"
+
+

@@ -1,58 +1,70 @@
-# KaramStay — Turnkey VPS / Cloud Production Deployment
+# KaramStay — Turnkey AWS Lightsail / Cloud Production Stack
 
-This directory contains the production-ready Docker Compose stack to run KaramStay for **1,000+ tenants** on any standard Linux Cloud VPS (DigitalOcean, Linode/Akamai, Hetzner, AWS EC2, or any Ubuntu 22.04/24.04 server).
+This directory contains the production-ready Docker Compose stack to run KaramStay on **AWS Lightsail (`ap-south-1` Mumbai)** or any Ubuntu 22.04/24.04 VPS.
+
+Defaults in `docker-compose.prod.yml` are tuned for **$7/mo (1 GB RAM / 2 vCPU)** with automatic 2 GB swap, and scale seamlessly to **$12 (2 GB)** or **$24 (4 GB)** by updating `WEB_WORKERS`, `PG_SHARED_BUFFERS`, and `REDIS_MAXMEMORY` in `.env.production`.
 
 ---
 
-## 🚀 Quick Start (5 Minutes to Live)
+## Quick Start (5 Minutes to Live)
 
-### Step 1: Provision a Server
-- **Recommended Spec:** 2 vCPU, 4 GB RAM, 50 GB SSD (e.g., DigitalOcean Bangalore `blr1` Droplet at $24/mo or Hetzner at €8/mo).
-- **OS:** Ubuntu 22.04 LTS or Ubuntu 24.04 LTS.
-
-### Step 2: Install Docker on the Server
+### 1. Prepare Ubuntu Server & Install Docker
 ```bash
+sudo apt-get update && sudo apt-get upgrade -y
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER
 newgrp docker
 ```
 
-### Step 3: Clone Repository & Configure Environment
+### 2. Clone Repository & Configure Secrets
 ```bash
 git clone https://github.com/harmansaini29/karamstay-crm.git
 cd karamstay-crm/infra/docker-compose
 cp .env.production.example .env.production
 nano .env.production
 ```
-*Set your `DB_PASSWORD`, `SECRET_KEY`, and `HDFC_1_WEBHOOK_SECRET`.*
+Fill in:
+- `DB_PASSWORD` (strong password, no `@` or `/` URL chars)
+- `JWT_SECRET_KEY` (generate with `openssl rand -hex 32`)
+- `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
+- `HDFC_1_WEBHOOK_SECRET` (exact Basic Auth password configured in HDFC SmartGateway)
+- `WHATSAPP_CLOUD_API_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`
 
-### Step 4: Run Turnkey Deployment
+### 3. Deploy All Containers + Run Migrations
 ```bash
-chmod +x deploy.sh
+chmod +x deploy.sh backup.sh
 ./deploy.sh
 ```
 
-### Step 5: Verify System Health
+### 4. Verify Endpoints
 ```bash
-curl http://localhost/healthz
-# Returns: {"status": "ok"}
+curl -s http://localhost/healthz
+# Returns: {"status":"ok"}
 ```
-
-Open your browser to your server's Public IP or domain:
-- **Owner Command Portal:** `http://<SERVER_IP>/`
-- **Backend API Docs:** `http://<SERVER_IP>/api/v1/docs`
-- **HDFC SmartGateway Webhook URL:** `http://<SERVER_IP>/api/v1/payments/webhook/smart-collect`
+- **Public Verification Website (for HDFC):** `https://<YOUR_DOMAIN>/` (`/privacy-policy`, `/terms`, `/refund-policy`, `/contact`)
+- **Owner Command Portal:** `https://<YOUR_DOMAIN>/owner/`
+- **HDFC SmartGateway Webhook URL:** `https://<YOUR_DOMAIN>/api/v1/payments/webhook/smart-collect`
 
 ---
 
-## 🔒 Adding Free SSL (Let's Encrypt HTTPS)
+## Automated Nightly Database Backups
 
-Once you point your domain (e.g. `karamstay.com`) to the server IP:
+Add a daily cron job (`crontab -e`) on Ubuntu so PostgreSQL is dumped & uploaded to AWS S3 every night at 03:30 AM IST (`22:00 UTC`):
+```cron
+0 22 * * * /home/ubuntu/karamstay-crm/infra/docker-compose/backup.sh >> /var/log/karamstay-backup.log 2>&1
+```
+
+---
+
+## Enabling Free HTTPS (Let's Encrypt SSL)
+
+Once your domain DNS `A` record points to your Lightsail Static IP:
 ```bash
 docker run -it --rm --name certbot \
+  -p 80:80 \
   -v "$(pwd)/certbot_conf:/etc/letsencrypt" \
   -v "$(pwd)/certbot_www:/var/www/certbot" \
-  certbot/certbot certonly --webroot -w /var/www/certbot \
-  -d karamstay.com -d api.karamstay.com
+  certbot/certbot certonly --standalone \
+  -d yourdomain.in -d www.yourdomain.in
 ```
-Then update `nginx.conf` to enable SSL.
+Then add the `listen 443 ssl;` server block in `nginx.conf` (or place Cloudflare Free SSL Full/Strict in front).

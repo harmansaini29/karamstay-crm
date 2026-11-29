@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -68,6 +69,27 @@ def create_app() -> FastAPI:
 
     web_dir = Path(__file__).resolve().parent.parent.parent / "web"
     if web_dir.is_dir():
+        public_pages = {
+            "/": "landing.html",
+            "/privacy-policy": "privacy-policy.html",
+            "/terms": "terms.html",
+            "/refund-policy": "refund-policy.html",
+            "/contact": "contact.html",
+        }
+        for route_path, filename in public_pages.items():
+            target_file = web_dir / filename
+            if target_file.is_file():
+
+                def _serve_page(file_path: Path = target_file) -> FileResponse:
+                    return FileResponse(file_path, media_type="text/html")
+
+                app.add_api_route(
+                    route_path,
+                    _serve_page,
+                    methods=["GET"],
+                    include_in_schema=False,
+                )
+
         app.mount("/owner", StaticFiles(directory=str(web_dir), html=True), name="owner")
 
     return app

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KaramStay — Residential PG, Hostel & Co-Living Management Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --primary-dark: #4338CA;
+      --slate-50: #F8FAFC;
+      --slate-100: #F1F5F9;
+      --slate-200: #E2E8F0;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-900: #0F172A;
+      --success: #10B981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; color: var(--slate-900); background: var(--slate-50); line-height: 1.6; }
+    header { background: #fff; border-bottom: 1px solid var(--slate-200); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 40; }
+    .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: inherit; }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; }
+    .nav-links { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    .nav-links a { text-decoration: none; color: var(--slate-600); font-weight: 600; font-size: 0.9rem; }
+    .nav-links a:hover { color: var(--primary); }
+    .btn-primary { background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #fff !important; padding: 0.55rem 1.15rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem; }
+    .hero { max-width: 1120px; margin: 0 auto; padding: 4.5rem 1.5rem 3.5rem; text-align: center; }
+    .pill { display: inline-block; background: #EEF2FF; color: var(--primary); padding: 0.35rem 0.9rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 1.25rem; }
+    .hero h1 { font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 1rem; }
+    .hero p { max-width: 680px; margin: 0 auto 2rem; color: var(--slate-600); font-size: 1.05rem; }
+    .grid { max-width: 1120px; margin: 0 auto 3.5rem; padding: 0 1.5rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; }
+    .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 1.5rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
+    .card h3 { font-size: 1.05rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .card p { font-size: 0.9rem; color: var(--slate-600); }
+    .price { font-size: 1.5rem; font-weight: 800; color: var(--primary); margin: 0.5rem 0; }
+    .section-title { text-align: center; font-size: 1.65rem; font-weight: 800; margin-bottom: 1.5rem; }
+    footer { background: var(--slate-900); color: #CBD5E1; padding: 2.5rem 1.5rem; margin-top: auto; }
+    .footer-inner { max-width: 1120px; margin: 0 auto; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
+    .footer-links { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+    .footer-links a { color: #CBD5E1; text-decoration: none; font-size: 0.85rem; }
+    .footer-links a:hover { color: #fff; text-decoration: underline; }
+    @media (max-width: 720px) { header { flex-direction: column; gap: 0.85rem; padding: 1rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand">
+      <div class="logo">K</div>
+      <div>
+        <div style="font-weight: 800; font-size: 1.15rem;">KaramStay</div>
+        <div style="font-size: 0.72rem; color: var(--slate-600); font-weight: 600;">Residential PG &amp; Co-Living Management</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="#stays">Room Plans</a>
+      <a href="/privacy-policy">Privacy Policy</a>
+      <a href="/terms">Terms</a>
+      <a href="/refund-policy">Refund Policy</a>
+      <a href="/contact">Contact Us</a>
+      <a href="/owner/" class="btn-primary">Owner Portal</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <span class="pill">Verified PG Accommodation &amp; Digital Rent Collection</span>
+    <h1>Smart, Transparent PG &amp; Hostel Living Across India</h1>
+    <p>KaramStay provides managed paying-guest (PG) residences, verified KYC digital lease agreements, automated maintenance support, and instant direct-to-bank UPI rent payments with digital receipts.</p>
+    <div style="display: flex; gap: 0.85rem; justify-content: center; flex-wrap: wrap;">
+      <a href="/owner/" class="btn-primary">Access Owner Portal</a>
+      <a href="/contact" style="background: #fff; border: 1px solid var(--slate-200); color: var(--slate-900); padding: 0.55rem 1.15rem; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.9rem;">Resident Support &amp; Inquiries</a>
+    </div>
+  </section>
+
+  <h2 class="section-title" id="stays">Transparent Accommodation Plans</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Triple Sharing Residence</h3>
+      <div class="price">₹6,500 – ₹8,500 <span style="font-size: 0.8rem; color: var(--slate-600); font-weight: 600;">/ month</span></div>
+      <p>Furnished bed, individual storage locker, high-speed Wi-Fi, housekeeping, and digital monthly invoices with 11-month agreement.</p>
+    </div>
+    <div class="card">
+      <h3>Twin Sharing Residence</h3>
+      <div class="price">₹8,500 – ₹11,500 <span style="font-size: 0.8rem; color: var(--slate-600); font-weight: 600;">/ month</span></div>
+      <p>Spacious dual-occupancy room with dedicated desk, biometric/app check-in, maintenance desk access, and instant UPI rent receipts.</p>
+    </div>
+    <div class="card">
+      <h3>Private Single Room</h3>
+      <div class="price">₹13,000 – ₹18,000 <span style="font-size: 0.8rem; color: var(--slate-600); font-weight: 600;">/ month</span></div>
+      <p>Private room with attached washroom, refundable security deposit tracked on-ledger, and automated monthly billing.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">How Tenant Services &amp; Payments Work</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>1. Digital KYC &amp; Lease Agreement</h3>
+      <p>Tenants complete Aadhaar/ID verification and receive signed 11-month PG leave-and-license PDF agreements stored securely in an encrypted vault.</p>
+    </div>
+    <div class="card">
+      <h3>2. Direct Bank / UPI Rent Settlement</h3>
+      <p>Monthly invoices are settled via UPI or bank transfer with real-time gateway confirmation and automatic PDF receipts.</p>
+    </div>
+    <div class="card">
+      <h3>3. Dedicated Maintenance &amp; Deposit Ledger</h3>
+      <p>Tenants raise plumbing, electrical, or Wi-Fi tickets in the mobile app and receive refundable security deposits on formal checkout.</p>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <strong style="color: #fff; font-size: 1rem;">KaramStay Hospitality &amp; PG Management</strong>
+        <p style="font-size: 0.82rem; margin-top: 0.3rem; color: #94A3B8;">Mumbai, Maharashtra 400072, India &bull; Residential Accommodation &amp; Tenant Billing</p>
+      </div>
+      <div class="footer-links">
+        <a href="/privacy-policy">Privacy Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/refund-policy">Refund &amp; Cancellation Policy</a>
+        <a href="/contact">Contact Us</a>
+        <a href="/owner/">Owner Portal</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

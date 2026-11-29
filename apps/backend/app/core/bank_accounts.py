@@ -463,8 +463,17 @@ def get_webhook_secrets_for_account(account_or_key: BankAccountConfig | str) -> 
     except Exception:
         pass
 
-    # 3. Authoritative default secret defined on account config
-    if account.default_webhook_secret and account.default_webhook_secret.strip():
+    # 3. Authoritative default secret defined on account config (non-production only —
+    # production deployments MUST configure explicit secrets via env vars).
+    is_prod = False
+    try:
+        from app.core.config import settings
+
+        is_prod = settings.environment.strip().lower() == "production"
+    except Exception:
+        pass
+
+    if not is_prod and account.default_webhook_secret and account.default_webhook_secret.strip():
         if account.default_webhook_secret.strip() not in secrets_list:
             secrets_list.append(account.default_webhook_secret.strip())
 

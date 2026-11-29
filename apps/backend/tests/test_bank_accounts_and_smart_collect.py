@@ -648,3 +648,22 @@ def test_cli_execution_of_bank_accounts_and_manage_script():
     assert proc2.returncode == 0
     assert "[ACTIVE] hdfc_1" in proc2.stdout
 
+
+def test_production_mode_blocks_hardcoded_default_webhook_secrets(monkeypatch):
+    """In production mode, hardcoded git fallback webhook secrets must never be accepted."""
+    from app.core.bank_accounts import get_webhook_secrets_for_account
+    from app.core.config import settings
+
+    hdfc1 = get_bank_account("hdfc_1")
+    assert hdfc1 is not None
+    monkeypatch.delenv("HDFC_1_WEBHOOK_SECRET", raising=False)
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "hdfc_cms_webhook_secret", None)
+    monkeypatch.setattr(settings, "smart_collect_webhook_secret", None)
+
+    assert get_webhook_secrets_for_account(hdfc1) == []
+
+    monkeypatch.setenv("HDFC_1_WEBHOOK_SECRET", "real_prod_hdfc_secret_9988")
+    assert get_webhook_secrets_for_account(hdfc1) == ["real_prod_hdfc_secret_9988"]
+
+

@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://karamstay-prod-alb-2085938532.ap-south-1.elb.amazonaws.com/api/v1",
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.karamstay.in/api/v1",
         "EXPO_PUBLIC_MOCK_API": "false"
       }
     },
@@ -25,7 +25,7 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://karamstay-prod-alb-2085938532.ap-south-1.elb.amazonaws.com/api/v1",
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.karamstay.in/api/v1",
         "EXPO_PUBLIC_MOCK_API": "false"
       }
     }
