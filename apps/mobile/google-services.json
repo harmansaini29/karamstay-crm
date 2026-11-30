@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "759527629237",
+    "project_id": "karamstay",
+    "storage_bucket": "karamstay.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:759527629237:android:f6b12985e55c4c9a0939fc",
+        "android_client_info": {
+          "package_name": "com.karamstay.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAo3xb_L8RsmWa2z6Rfcyved44HDlzDSKk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
