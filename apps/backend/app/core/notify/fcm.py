@@ -51,19 +51,27 @@ def _get_app() -> Any:
 def send_push(*, token: str, title: str, body: str, data: dict[str, str] | None = None) -> dict[str, Any]:
     app = _get_app()
     if app is None:
-        logger.warning("FCM not configured; skipping push to %s", token)
+        logger.warning("FCM not configured; skipping push")
         return {"status": "skipped", "reason": "not_configured"}
 
     try:
+        android_cfg = None
+        if hasattr(messaging, "AndroidConfig") and hasattr(messaging, "AndroidNotification"):
+            android_cfg = messaging.AndroidConfig(
+                priority="high",
+                notification=messaging.AndroidNotification(channel_id="default", sound="default"),
+            )
+
         message = messaging.Message(
             token=token,
             notification=messaging.Notification(title=title, body=body),
             data=data or {},
+            android=android_cfg,
         )
         message_id = messaging.send(message, app=app)
         return {"status": "sent", "message_id": message_id}
     except Exception as exc:
-        logger.warning("FCM push send error to %s: %s", token, exc)
+        logger.warning("FCM push send error to %s...: %s", token[:12], exc)
         return {"status": "failed", "error": str(exc)}
 
 

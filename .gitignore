@@ -49,6 +49,10 @@ infra/docker-compose/certbot_conf/
 infra/docker-compose/certbot_www/
 infra/docker-compose/backups/
 
+# Private Firebase Admin Service Account Keys (Backend Secret)
+*firebase-service-account*.json
+*-firebase-adminsdk-*.json
+
 # ==========================================
 # IDE / Editors
 # ==========================================

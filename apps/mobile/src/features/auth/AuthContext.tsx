@@ -49,9 +49,25 @@ interface AuthContextType {
   refreshProfile: () => Promise<void>;
 }
 
+let notificationHandlerConfigured = false;
+
+function ensureForegroundNotificationHandler(Notifications: any) {
+  if (notificationHandlerConfigured) return;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+  notificationHandlerConfigured = true;
+}
+
 async function registerForPushNotificationsAsync(): Promise<string | null> {
   if (Platform.OS === 'web') return null;
-  
+
   // Expo Go on Android (SDK 53+) removed push notification support
   // We must not even evaluate the module, or it will crash.
   if (Constants.executionEnvironment === 'storeClient') {
@@ -61,6 +77,18 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
 
   try {
     const Notifications = require('expo-notifications');
+    ensureForegroundNotificationHandler(Notifications);
+
+    // Android 8+ / 13+ requires creating the high-priority channel before prompting permissions
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'KaramStay Alerts',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        sound: 'default',
+      });
+    }
+
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
     if (existingStatus !== 'granted') {
@@ -68,7 +96,7 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
       finalStatus = status;
     }
     if (finalStatus !== 'granted') return null;
-    
+
     const tokenData = await Notifications.getDevicePushTokenAsync();
     return tokenData.data;
   } catch (err) {

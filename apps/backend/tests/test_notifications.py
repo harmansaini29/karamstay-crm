@@ -254,3 +254,44 @@ def test_whatsapp_phone_normalization_and_sanitization(monkeypatch):
         "index": "0",
         "parameters": [{"type": "text", "text": "654321"}],
     }
+
+
+def test_fcm_send_push_sets_high_priority_android_channel(monkeypatch):
+    from app.core.notify import fcm
+
+    captured: dict = {}
+
+    class _FakeMessaging:
+        @staticmethod
+        def AndroidNotification(**kwargs):
+            return {"android_notif": kwargs}
+
+        @staticmethod
+        def AndroidConfig(**kwargs):
+            return {"android_cfg": kwargs}
+
+        @staticmethod
+        def Notification(**kwargs):
+            return {"notif": kwargs}
+
+        @staticmethod
+        def Message(**kwargs):
+            captured["message"] = kwargs
+            return kwargs
+
+        @staticmethod
+        def send(msg, app=None):
+            captured["sent_app"] = app
+            return "projects/karamstay/messages/1"
+
+    monkeypatch.setattr(fcm, "_get_app", lambda: object())
+    monkeypatch.setattr(fcm, "messaging", _FakeMessaging)
+
+    res = fcm.send_otp_push(token="fcm_test_token_123456", code="432198", expire_minutes=10)
+    assert res["status"] == "sent"
+    assert captured["message"]["android"] == {
+        "android_cfg": {
+            "priority": "high",
+            "notification": {"android_notif": {"channel_id": "default", "sound": "default"}},
+        }
+    }
