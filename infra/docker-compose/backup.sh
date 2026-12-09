@@ -15,9 +15,18 @@ if [ ! -f .env.production ]; then
     exit 1
 fi
 
-set -a
-source .env.production
-set +a
+# Safely parse .env.production without executing unquoted spaces (e.g. JSON values)
+while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    case "$line" in
+        ''|\#*) continue ;;
+        *=*)
+            key="${line%%=*}"
+            val="${line#*=}"
+            export "$key=$val"
+            ;;
+    esac
+done < .env.production
 
 BACKUP_DIR="${BACKUP_DIR:-$SCRIPT_DIR/backups}"
 mkdir -p "$BACKUP_DIR"
