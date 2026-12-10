@@ -806,3 +806,26 @@ def test_scheduler_skips_when_another_worker_holds_lock(monkeypatch):
     assert started["count"] == 0
 
 
+def test_cors_strips_trailing_slash_from_anyhttpurl(monkeypatch):
+    from fastapi.testclient import TestClient
+    from pydantic import AnyHttpUrl, TypeAdapter
+
+    from app.core.config import settings
+    from app.main import create_app
+
+    origins = TypeAdapter(list[AnyHttpUrl]).validate_python(["https://app.karamstay.in"])
+    monkeypatch.setattr(settings, "backend_cors_origins", origins)
+    cors_app = create_app()
+    cors_client = TestClient(cors_app)
+    res = cors_client.options(
+        "/api/v1/auth/login",
+        headers={
+            "Origin": "https://app.karamstay.in",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == "https://app.karamstay.in"
+
+
