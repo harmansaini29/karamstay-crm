@@ -26,7 +26,8 @@ fi
 mkdir -p certbot_conf certbot_www backups
 
 # Automatically select HTTPS config if Let's Encrypt cert already exists for karamstay.in
-if [ -f "./certbot_conf/live/karamstay.in/fullchain.pem" ]; then
+# Note: certbot_conf/live may be owned by root (0700), so fall back to sudo test or existing SSL config.
+if [ -f "./certbot_conf/live/karamstay.in/fullchain.pem" ] || sudo -n test -f "./certbot_conf/live/karamstay.in/fullchain.pem" 2>/dev/null || grep -q "listen 443 ssl" active-nginx.conf 2>/dev/null; then
     echo "🔒 SSL certificate detected — activating HTTPS Nginx configuration (nginx.ssl.conf)..."
     cp nginx.ssl.conf active-nginx.conf
 else
