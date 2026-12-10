@@ -771,6 +771,10 @@ def test_public_compliance_pages_serve_html(client):
     assert "Jasmeet Singh Saini" in contact_res.text
     assert "+91 98331 11626" in contact_res.text
 
+    landing_res = client.get("/")
+    assert "/owner/" not in landing_res.text
+    assert "Owner Portal" not in landing_res.text
+
 
 def test_production_hides_openapi_docs(monkeypatch):
     from fastapi.testclient import TestClient

@@ -178,15 +178,11 @@ def create_expense(payload: ExpenseCreate, current_user: FinanceUser, db: DbSess
     return PaymentService(db).create_expense(payload, current_user)
 
 
-@router.post(
-    "/payments/webhook/smart-collect",
-    response_model=SmartCollectWebhookResponse,
-    status_code=status.HTTP_200_OK,
-)
-async def smart_collect_webhook(
+async def _dispatch_smart_collect_webhook(
     request: Request,
     db: DbSession,
     background_tasks: BackgroundTasks,
+    forced_account_key: str | None = None,
 ) -> SmartCollectWebhookResponse:
     raw_body = await request.body()
     try:
@@ -210,8 +206,77 @@ async def smart_collect_webhook(
         headers=request.headers,
         client_ip=client_ip,
         background_tasks=background_tasks,
+        forced_account_key=forced_account_key,
     )
     return SmartCollectWebhookResponse(**result)
+
+
+def _gateway_probe_response(account_key: str) -> dict[str, str | bool]:
+    from app.core.config import settings
+
+    return {
+        "status": "ready",
+        "gateway": account_key,
+        "smart_collect_enabled": settings.smart_collect_enabled,
+    }
+
+
+@router.get("/payments/webhook/smart-collect", status_code=status.HTTP_200_OK)
+def smart_collect_webhook_probe() -> dict[str, str | bool]:
+    return _gateway_probe_response("multi_account")
+
+
+@router.post(
+    "/payments/webhook/smart-collect",
+    response_model=SmartCollectWebhookResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def smart_collect_webhook(
+    request: Request,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> SmartCollectWebhookResponse:
+    return await _dispatch_smart_collect_webhook(request, db, background_tasks)
+
+
+@router.get("/payments/webhook/hdfc-1", status_code=status.HTTP_200_OK)
+def hdfc_1_webhook_probe() -> dict[str, str | bool]:
+    return _gateway_probe_response("hdfc_1")
+
+
+@router.post(
+    "/payments/webhook/hdfc-1",
+    response_model=SmartCollectWebhookResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def hdfc_1_webhook(
+    request: Request,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> SmartCollectWebhookResponse:
+    return await _dispatch_smart_collect_webhook(
+        request, db, background_tasks, forced_account_key="hdfc_1"
+    )
+
+
+@router.get("/payments/webhook/hdfc-2", status_code=status.HTTP_200_OK)
+def hdfc_2_webhook_probe() -> dict[str, str | bool]:
+    return _gateway_probe_response("hdfc_2")
+
+
+@router.post(
+    "/payments/webhook/hdfc-2",
+    response_model=SmartCollectWebhookResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def hdfc_2_webhook(
+    request: Request,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> SmartCollectWebhookResponse:
+    return await _dispatch_smart_collect_webhook(
+        request, db, background_tasks, forced_account_key="hdfc_2"
+    )
 
 
 @router.post(

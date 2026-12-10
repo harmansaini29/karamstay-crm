@@ -216,15 +216,17 @@ def verify_webhook_signature(
     body_bytes: bytes,
     bank_provider: str | None = None,
     van: str | None = None,
+    enforce_account_key: str | None = None,
 ) -> bool:
     """Verifies cryptographic HMAC-SHA256 signature or secret token in constant time.
 
     Enforces strict bank account isolation: if the webhook belongs to a resolved
-    bank account (from VAN prefix or provider hint), ONLY that bank account's
-    secret is accepted. Cross-bank secret forging is rejected.
+    bank account (from forced endpoint route, VAN prefix, or provider hint), ONLY
+    that bank account's secret is accepted. Cross-bank secret forging is rejected.
     """
     account = (
-        resolve_bank_account_for_van(van)
+        (get_bank_account(enforce_account_key) if enforce_account_key else None)
+        or resolve_bank_account_for_van(van)
         or (get_bank_account(bank_provider) if bank_provider else None)
     )
 
@@ -614,6 +616,7 @@ def process_smart_collect_webhook(
     headers: Mapping[str, str],
     client_ip: str | None = None,
     background_tasks: Any = None,
+    forced_account_key: str | None = None,
 ) -> dict[str, Any]:
     """High-security, fully idempotent Smart Collect webhook processing engine."""
     # 0. Global Feature Flag Check
@@ -663,11 +666,25 @@ def process_smart_collect_webhook(
 
     # Bank Account Resolution & Service Kill-Switch Check
     provider_hint = (
-        payload.get("bank_account_key")
+        forced_account_key
+        or payload.get("bank_account_key")
         or payload.get("bank_provider")
         or payload.get("bank")
     )
-    account = resolve_bank_account_for_van(van) or (
+    van_account = resolve_bank_account_for_van(van)
+    forced_account = get_bank_account(forced_account_key) if forced_account_key else None
+    if forced_account and van_account and van_account.key != forced_account.key:
+        logger.warning(
+            "Smart Collect webhook rejected: VAN '%s' belongs to '%s', not endpoint account '%s'.",
+            van,
+            van_account.key,
+            forced_account.key,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Virtual account does not belong to gateway account '{forced_account.key}'",
+        )
+    account = forced_account or van_account or (
         get_bank_account(provider_hint) if provider_hint else None
     )
     if account and not account.is_active:
@@ -683,7 +700,13 @@ def process_smart_collect_webhook(
         )
 
     # 4. Cryptographic Signature / Secret Verification
-    if not verify_webhook_signature(headers, raw_body, bank_provider=provider_hint, van=van):
+    if not verify_webhook_signature(
+        headers,
+        raw_body,
+        bank_provider=provider_hint,
+        van=van,
+        enforce_account_key=forced_account_key,
+    ):
         logger.warning("Smart Collect webhook signature or secret verification failed.")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

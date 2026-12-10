@@ -319,6 +319,7 @@ def _seed_tenancy_for_bank(
     db_session,
     owner_id: int,
     bank_account_key: str,
+    phone: str = "+919911002233",
 ) -> tuple[Tenancy, Invoice]:
     prop = Property(
         owner_id=owner_id,
@@ -336,7 +337,7 @@ def _seed_tenancy_for_bank(
     db_session.add(unit)
     db_session.flush()
 
-    tenant = Tenant(name=f"Tenant for {bank_account_key}", phone="+919911002233")
+    tenant = Tenant(name=f"Tenant for {bank_account_key}", phone=phone)
     db_session.add(tenant)
     db_session.flush()
 
@@ -665,5 +666,78 @@ def test_production_mode_blocks_hardcoded_default_webhook_secrets(monkeypatch):
 
     monkeypatch.setenv("HDFC_1_WEBHOOK_SECRET", "real_prod_hdfc_secret_9988")
     assert get_webhook_secrets_for_account(hdfc1) == ["real_prod_hdfc_secret_9988"]
+
+
+def test_dedicated_hdfc_gateway_webhook_routes_and_probes(client, db_session):
+    """Dedicated HDFC-1 and HDFC-2 webhook routes support GET probes and enforce account isolation."""
+    for path, gw in (
+        ("/api/v1/payments/webhook/smart-collect", "multi_account"),
+        ("/api/v1/payments/webhook/hdfc-1", "hdfc_1"),
+        ("/api/v1/payments/webhook/hdfc-2", "hdfc_2"),
+    ):
+        probe = client.get(path)
+        assert probe.status_code == 200
+        assert probe.json()["status"] == "ready"
+        assert probe.json()["gateway"] == gw
+
+    owner = create_user(db_session, role_name="owner", email="owner_ded_gw@example.com")
+    tenancy1, invoice1 = _seed_tenancy_for_bank(db_session, owner.id, "hdfc_1", phone="+919911002241")
+    tenancy2, invoice2 = _seed_tenancy_for_bank(db_session, owner.id, "hdfc_2", phone="+919911002242")
+
+    hdfc1 = get_bank_account("hdfc_1")
+    hdfc2 = get_bank_account("hdfc_2")
+    assert hdfc1 is not None and hdfc2 is not None
+    secret1 = get_webhook_secret_for_account(hdfc1)
+    secret2 = get_webhook_secret_for_account(hdfc2)
+    assert secret1 is not None and secret2 is not None
+
+    # 1. Valid HDFC-1 payload on /webhook/hdfc-1 succeeds
+    p1 = {
+        "virtual_account_number": tenancy1.virtual_account_number,
+        "amount": "10000.00",
+        "utr_number": "UTR_DED_H1_001",
+        "bank_reference": "REF_DED_H1_001",
+        "payment_mode": "UPI",
+        "timestamp": utc_now().isoformat(),
+    }
+    raw1 = json.dumps(p1).encode("utf-8")
+    res1 = client.post(
+        "/api/v1/payments/webhook/hdfc-1",
+        headers={"Content-Type": "application/json", "x-webhook-signature": _generate_hmac_header(raw1, secret1)},
+        content=raw1,
+    )
+    assert res1.status_code == 200
+    assert res1.json()["status"] == "success"
+
+    # 2. HDFC-2 VAN posted to /webhook/hdfc-1 is rejected (403)
+    p2_mismatch = {
+        "virtual_account_number": tenancy2.virtual_account_number,
+        "amount": "10000.00",
+        "utr_number": "UTR_DED_MISMATCH_002",
+        "bank_reference": "REF_DED_MISMATCH_002",
+        "payment_mode": "UPI",
+        "timestamp": utc_now().isoformat(),
+    }
+    raw2_m = json.dumps(p2_mismatch).encode("utf-8")
+    res_mismatch = client.post(
+        "/api/v1/payments/webhook/hdfc-1",
+        headers={"Content-Type": "application/json", "x-webhook-signature": _generate_hmac_header(raw2_m, secret1)},
+        content=raw2_m,
+    )
+    assert res_mismatch.status_code == 403
+
+    # 3. Valid HDFC-2 payload on /webhook/hdfc-2 succeeds
+    raw2 = json.dumps(p2_mismatch).encode("utf-8")
+    res2 = client.post(
+        "/api/v1/payments/webhook/hdfc-2",
+        headers={"Content-Type": "application/json", "x-webhook-signature": _generate_hmac_header(raw2, secret2)},
+        content=raw2,
+    )
+    assert res2.status_code == 200
+    assert res2.json()["status"] == "success"
+    db_session.refresh(invoice1)
+    db_session.refresh(invoice2)
+    assert invoice1.status == "paid"
+    assert invoice2.status == "paid"
 
 
