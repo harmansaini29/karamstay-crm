@@ -49,16 +49,15 @@ def _generate_hmac_header(body: bytes, secret: str) -> str:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_registry_contains_three_primary_accounts():
-    """Verify registry exposes exactly the 3 configured accounts: HDFC 1, HDFC 2, NKGSB."""
+    """Verify primary registry exposes the 2 active HDFC Payment Gateway accounts plus legacy NKGSB lookup."""
     accounts = list_bank_accounts(active_only=True, include_legacy=False)
     account_keys = [a.key for a in accounts]
 
-    assert "hdfc_1" in account_keys
-    assert "hdfc_2" in account_keys
-    assert "nkgsb_1" in account_keys
+    assert account_keys == ["hdfc_1", "hdfc_2"]
 
     hdfc1 = get_bank_account("hdfc_1")
     assert hdfc1 is not None
+    assert hdfc1.account_holder_name == "Mickey Enterprises"
     assert hdfc1.van_prefix == "KARMH1"
     assert hdfc1.ifsc == "HDFC0000060"
     assert "{van}@hdfcbank" in hdfc1.upi_handle_template
@@ -66,6 +65,7 @@ def test_registry_contains_three_primary_accounts():
 
     hdfc2 = get_bank_account("hdfc_2")
     assert hdfc2 is not None
+    assert hdfc2.account_holder_name == "Nest Living"
     assert hdfc2.van_prefix == "KARMH2"
     assert hdfc2.ifsc == "HDFC0000060"
     assert "{van}@hdfcbank" in hdfc2.upi_handle_template
@@ -174,24 +174,23 @@ def test_webhook_secret_environment_variable_override(monkeypatch):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def test_get_property_bank_accounts_endpoint(client, db_session):
-    """Verify GET /api/v1/properties/bank-accounts returns all active accounts."""
+    """Verify GET /api/v1/properties/bank-accounts returns the 2 active HDFC Payment Gateway accounts."""
     create_user(db_session, role_name="owner", email="owner_banks@example.com")
     headers = auth_headers(client, email="owner_banks@example.com")
 
     res = client.get("/api/v1/properties/bank-accounts", headers=headers)
     assert res.status_code == 200
     accounts = res.json()
-    assert len(accounts) >= 3
+    assert len(accounts) == 2
 
     keys = [a["key"] for a in accounts]
     assert "hdfc_1" in keys
     assert "hdfc_2" in keys
-    assert "nkgsb_1" in keys
 
     # Also verify /payments/bank-accounts route
     res_payments = client.get("/api/v1/payments/bank-accounts", headers=headers)
     assert res_payments.status_code == 200
-    assert len(res_payments.json()) >= 3
+    assert len(res_payments.json()) == 2
 
 
 def test_property_creation_and_update_with_bank_account_key(client, db_session):

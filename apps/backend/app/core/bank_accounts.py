@@ -125,42 +125,42 @@ class BankAccountConfig:
 # allocation, webhook verification, and property settlement.
 # ─────────────────────────────────────────────────────────────────────────────
 BANK_ACCOUNTS_REGISTRY: dict[str, BankAccountConfig] = {
-    # ── Bank Account 1: HDFC Bank Current Account 1 ─────────────────────────
+    # ── Bank Account 1: Mickey Enterprises (HDFC Payment Gateway 1) ──────────
     "hdfc_1": BankAccountConfig(
         key="hdfc_1",
-        name="HDFC Bank - Current Account 1",
+        name="Mickey Enterprises - HDFC Payment Gateway",
         bank_name="HDFC Bank",
         account_number="50200084920191",
-        account_holder_name="KaramStay Hospitality LLP",
+        account_holder_name="Mickey Enterprises",
         van_prefix="KARMH1",
         ifsc="HDFC0000060",
         upi_handle_template="{van}@hdfcbank",
         webhook_secret_env_var="HDFC_1_WEBHOOK_SECRET",
         default_webhook_secret="hdfc_1_cms_secret_token_secure_prod",
-        webhook_url="/api/v1/payments/webhook/smart-collect",
-        is_active=True,  # <-- Toggle False to pause Account 1 collections
+        webhook_url="/api/v1/payments/webhook/hdfc-1",
+        is_active=True,  # <-- Toggle False to pause Mickey Enterprises collections
         status="active",
-        description="Primary HDFC current account for Gurgaon & Noida properties",
+        description="Primary HDFC Payment Gateway account for Mickey Enterprises properties",
         is_default=True,
         cms_client_code="KARMHDFC1",
     ),
 
-    # ── Bank Account 2: HDFC Bank Current Account 2 ─────────────────────────
+    # ── Bank Account 2: Nest Living (HDFC Payment Gateway 2) ────────────────
     "hdfc_2": BankAccountConfig(
         key="hdfc_2",
-        name="HDFC Bank - Current Account 2",
+        name="Nest Living - HDFC Payment Gateway",
         bank_name="HDFC Bank",
         account_number="50200093847202",
-        account_holder_name="KaramStay Hospitality LLP",
+        account_holder_name="Nest Living",
         van_prefix="KARMH2",
         ifsc="HDFC0000060",
         upi_handle_template="{van}@hdfcbank",
         webhook_secret_env_var="HDFC_2_WEBHOOK_SECRET",
         default_webhook_secret="hdfc_2_cms_secret_token_secure_prod",
-        webhook_url="/api/v1/payments/webhook/smart-collect",
-        is_active=True,  # <-- Toggle False to pause Account 2 collections
+        webhook_url="/api/v1/payments/webhook/hdfc-2",
+        is_active=True,  # <-- Toggle False to pause Nest Living collections
         status="active",
-        description="Secondary HDFC current account for Commercial & Luxury properties",
+        description="Secondary HDFC Payment Gateway account for Nest Living properties",
         is_default=False,
         cms_client_code="KARMHDFC2",
     ),
@@ -224,8 +224,8 @@ BANK_ACCOUNTS_REGISTRY: dict[str, BankAccountConfig] = {
     ),
 }
 
-# The primary production accounts presented to property managers & mobile UI
-PRIMARY_ACCOUNT_KEYS: tuple[str, ...] = ("hdfc_1", "hdfc_2", "nkgsb_1")
+# The active production HDFC Payment Gateway accounts presented to owners & mobile UI
+PRIMARY_ACCOUNT_KEYS: tuple[str, ...] = ("hdfc_1", "hdfc_2")
 
 
 # ─────────────────────────────────────────────────────────────────────────────

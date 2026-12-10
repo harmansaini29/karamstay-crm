@@ -72,9 +72,8 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
           value: b.key,
         }))
       : [
-          { label: 'HDFC Bank - Current Account 1 (KARMH1)', value: 'hdfc_1' },
-          { label: 'HDFC Bank - Current Account 2 (KARMH2)', value: 'hdfc_2' },
-          { label: 'NKGSB Co-op Bank - Current Account (KARMN1)', value: 'nkgsb_1' },
+          { label: 'Mickey Enterprises - HDFC Payment Gateway (KARMH1)', value: 'hdfc_1' },
+          { label: 'Nest Living - HDFC Payment Gateway (KARMH2)', value: 'hdfc_2' },
         ];
 
   // Fetch properties details if in edit mode

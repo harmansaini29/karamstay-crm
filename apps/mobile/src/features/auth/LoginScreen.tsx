@@ -357,7 +357,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                       <Ionicons name="mail-outline" size={18} color="#64748B" style={{ marginLeft: 14 }} />
                       <TextInput
                         style={styles.standardTextInput}
-                        placeholder="karamstay@gmail.com"
+                        placeholder="jasmeetsaini32@gmail.com"
                         placeholderTextColor="#94A3B8"
                         keyboardType="email-address"
                         autoCapitalize="none"

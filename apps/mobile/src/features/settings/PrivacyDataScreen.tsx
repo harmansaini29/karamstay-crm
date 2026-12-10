@@ -164,7 +164,7 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
               {settings.grievance_officer_name || 'Jasmeet Singh Saini'}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize, marginTop: 2 }}>
-              Email: {settings.grievance_officer_email || 'karamstay@gmail.com'}
+              Email: {settings.grievance_officer_email || 'jasmeetsaini32@gmail.com'}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: font.caption.fontSize }}>
               Phone: {settings.grievance_officer_phone || '+91 98331 11626'}

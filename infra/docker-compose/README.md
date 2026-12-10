@@ -46,10 +46,10 @@ chmod +x deploy.sh backup.sh init-ssl.sh
 ./deploy.sh
 ```
 
-Create the initial Owner login account (`karamstay@gmail.com`):
+Create the initial Owner login account (`jasmeetsaini32@gmail.com`):
 ```bash
 docker exec -it karamstay_backend python scripts/create_owner.py \
-  --email karamstay@gmail.com \
+  --email jasmeetsaini32@gmail.com \
   --name "Jasmeet Singh Saini" \
   --phone "+919833111626" \
   --password "<STRONG_OWNER_PASSWORD>"

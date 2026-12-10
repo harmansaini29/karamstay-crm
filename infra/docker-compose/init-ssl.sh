@@ -13,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 DOMAIN="${DOMAIN:-karamstay.in}"
-EMAIL="${SSL_EMAIL:-karamstay@gmail.com}"
+EMAIL="${SSL_EMAIL:-jasmeetsaini32@gmail.com}"
 COMPOSE="docker compose --env-file .env.production -f docker-compose.prod.yml"
 
 mkdir -p certbot_conf certbot_www
