@@ -125,62 +125,62 @@ class BankAccountConfig:
 # allocation, webhook verification, and property settlement.
 # ─────────────────────────────────────────────────────────────────────────────
 BANK_ACCOUNTS_REGISTRY: dict[str, BankAccountConfig] = {
-    # ── Bank Account 1: Mickey Enterprises (HDFC Payment Gateway 1) ──────────
+    # ── Bank Account 1: Nest Living (HDFC Payment Gateway 1) ────────────────
     "hdfc_1": BankAccountConfig(
         key="hdfc_1",
-        name="Mickey Enterprises - HDFC Payment Gateway",
+        name="Nest Living - HDFC Payment Gateway",
         bank_name="HDFC Bank",
         account_number="50200084920191",
-        account_holder_name="Mickey Enterprises",
+        account_holder_name="Nest Living",
         van_prefix="KARMH1",
         ifsc="HDFC0000060",
         upi_handle_template="{van}@hdfcbank",
         webhook_secret_env_var="HDFC_1_WEBHOOK_SECRET",
         default_webhook_secret="hdfc_1_cms_secret_token_secure_prod",
         webhook_url="/api/v1/payments/webhook/hdfc-1",
-        is_active=True,  # <-- Toggle False to pause Mickey Enterprises collections
+        is_active=True,  # <-- Toggle False to pause Nest Living collections
         status="active",
-        description="Primary HDFC Payment Gateway account for Mickey Enterprises properties",
+        description="Primary HDFC Payment Gateway account for Nest Living properties",
         is_default=True,
         cms_client_code="KARMHDFC1",
     ),
 
-    # ── Bank Account 2: Nest Living (HDFC Payment Gateway 2) ────────────────
+    # ── Bank Account 2: Nest CoLiving (HDFC Payment Gateway 2) ──────────────
     "hdfc_2": BankAccountConfig(
         key="hdfc_2",
-        name="Nest Living - HDFC Payment Gateway",
+        name="Nest CoLiving - HDFC Payment Gateway",
         bank_name="HDFC Bank",
         account_number="50200093847202",
-        account_holder_name="Nest Living",
+        account_holder_name="Nest CoLiving",
         van_prefix="KARMH2",
         ifsc="HDFC0000060",
         upi_handle_template="{van}@hdfcbank",
         webhook_secret_env_var="HDFC_2_WEBHOOK_SECRET",
         default_webhook_secret="hdfc_2_cms_secret_token_secure_prod",
         webhook_url="/api/v1/payments/webhook/hdfc-2",
-        is_active=True,  # <-- Toggle False to pause Nest Living collections
+        is_active=True,  # <-- Toggle False to pause Nest CoLiving collections
         status="active",
-        description="Secondary HDFC Payment Gateway account for Nest Living properties",
+        description="Secondary HDFC Payment Gateway account for Nest CoLiving properties",
         is_default=False,
         cms_client_code="KARMHDFC2",
     ),
 
-    # ── Bank Account 3: NKGSB Co-op Bank Current Account ───────────────────
+    # ── Legacy Compatibility Entry (NKGSB) ──────────────────────────────────
     "nkgsb_1": BankAccountConfig(
         key="nkgsb_1",
         name="NKGSB Co-op Bank - Current Account",
         bank_name="NKGSB Co-op Bank",
         account_number="01210010004589",
-        account_holder_name="KaramStay Hospitality LLP",
+        account_holder_name="KaramStay",
         van_prefix="KARMN1",
         ifsc="NKGS0000001",
         upi_handle_template="{van}@nkgsb",
         webhook_secret_env_var="NKGSB_1_WEBHOOK_SECRET",
         default_webhook_secret="nkgsb_1_cms_secret_token_secure_prod",
         webhook_url="/api/v1/payments/webhook/smart-collect",
-        is_active=True,  # <-- Toggle False to pause NKGSB collections
+        is_active=True,
         status="active",
-        description="NKGSB Co-operative Bank current account for dedicated property flats",
+        description="Legacy NKGSB Co-operative Bank current account",
         is_default=False,
         cms_client_code="KARMNKGSB",
     ),
@@ -193,7 +193,7 @@ BANK_ACCOUNTS_REGISTRY: dict[str, BankAccountConfig] = {
         name="HDFC Bank (Legacy General)",
         bank_name="HDFC Bank",
         account_number="50200084920191",
-        account_holder_name="KaramStay Hospitality LLP",
+        account_holder_name="KaramStay",
         van_prefix="KARMH",
         ifsc="HDFC0000060",
         upi_handle_template="{van}@hdfcbank",
@@ -210,7 +210,7 @@ BANK_ACCOUNTS_REGISTRY: dict[str, BankAccountConfig] = {
         name="ICICI Bank (Legacy Smart Collect)",
         bank_name="ICICI Bank",
         account_number="123405009999",
-        account_holder_name="KaramStay Hospitality LLP",
+        account_holder_name="KaramStay",
         van_prefix="KARMI",
         ifsc="ICIC0000104",
         upi_handle_template="{van}@icici",

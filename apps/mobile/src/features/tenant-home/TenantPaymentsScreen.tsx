@@ -135,7 +135,8 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
       selectedInvoice?.payment_upi_id ||
       tenancyContext?.unit?.payment_upi_id ||
       settings.owner_upi_vpa ||
-      'karamstay@okhdfcbank'
+      tenancyContext?.tenancy?.virtual_vpa ||
+      ''
     );
   };
 
@@ -144,14 +145,23 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
       selectedInvoice?.property_name ||
       tenancyContext?.unit?.property_name ||
       settings.payee_name ||
-      'KaramStay Residence'
+      'KaramStay'
     );
   };
 
   const handleLaunchUpi = async (app: 'gpay' | 'phonepe' | 'paytm' | 'generic') => {
     if (!selectedInvoice) return;
 
-    const pa = encodeURIComponent(resolvePaymentUpiId());
+    const upiId = resolvePaymentUpiId().trim();
+    if (!upiId) {
+      Alert.alert(
+        'Payment Setup Pending',
+        'Property UPI ID is not configured yet. Please use your Virtual Account details or contact property management.'
+      );
+      return;
+    }
+
+    const pa = encodeURIComponent(upiId);
     const pn = encodeURIComponent(resolvePayeeName());
     const am = selectedInvoice.amount;
     const tn = encodeURIComponent(`Rent payment Inv #${selectedInvoice.id}`);

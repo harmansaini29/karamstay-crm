@@ -57,7 +57,7 @@ def test_registry_contains_three_primary_accounts():
 
     hdfc1 = get_bank_account("hdfc_1")
     assert hdfc1 is not None
-    assert hdfc1.account_holder_name == "Mickey Enterprises"
+    assert hdfc1.account_holder_name == "Nest Living"
     assert hdfc1.van_prefix == "KARMH1"
     assert hdfc1.ifsc == "HDFC0000060"
     assert "{van}@hdfcbank" in hdfc1.upi_handle_template
@@ -65,7 +65,7 @@ def test_registry_contains_three_primary_accounts():
 
     hdfc2 = get_bank_account("hdfc_2")
     assert hdfc2 is not None
-    assert hdfc2.account_holder_name == "Nest Living"
+    assert hdfc2.account_holder_name == "Nest CoLiving"
     assert hdfc2.van_prefix == "KARMH2"
     assert hdfc2.ifsc == "HDFC0000060"
     assert "{van}@hdfcbank" in hdfc2.upi_handle_template

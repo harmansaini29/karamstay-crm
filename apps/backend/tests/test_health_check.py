@@ -770,9 +770,9 @@ def test_public_compliance_pages_serve_html(client):
     contact_res = client.get("/contact")
     assert "Jasmeet Singh Saini" in contact_res.text
     assert "jasmeetsaini32@gmail.com" in contact_res.text
-    assert "Mickey Enterprises" in contact_res.text
     assert "Nest Living" in contact_res.text
     assert "Nest CoLiving" in contact_res.text
+    assert "Mickey" not in contact_res.text
     assert "+91 98331 11626" in contact_res.text
 
     landing_res = client.get("/")

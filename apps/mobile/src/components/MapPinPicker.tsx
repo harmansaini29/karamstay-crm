@@ -36,7 +36,7 @@ export interface MapPinResult {
 
 interface MapPinPickerProps {
   visible: boolean;
-  /** Initial center of the map. Defaults to Noida, India if not provided. */
+  /** Initial center of the map. Defaults to Mumbai, India if not provided. */
   initialLatitude?: number;
   initialLongitude?: number;
   onConfirm: (result: MapPinResult) => void;
@@ -211,8 +211,8 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
   const { colors, font, space, radius } = useTheme();
   const webViewRef = useRef<WebView>(null);
 
-  const [centerLat, setCenterLat] = useState<number>(initialLatitude ?? 28.6139);
-  const [centerLng, setCenterLng] = useState<number>(initialLongitude ?? 77.2090);
+  const [centerLat, setCenterLat] = useState<number>(initialLatitude ?? 19.1197);
+  const [centerLng, setCenterLng] = useState<number>(initialLongitude ?? 72.9051);
   const [isLocating, setIsLocating] = useState(false);
   const [isGeocoding, setIsGeocoding] = useState(false);
   const [mapLoaded, setMapLoaded] = useState(false);
@@ -240,7 +240,7 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
         setCenterLng(loc.coords.longitude);
       }
     } catch (_) {
-      // Fall through to default Noida center
+      // Fall through to default Mumbai center
     } finally {
       setIsLocating(false);
     }

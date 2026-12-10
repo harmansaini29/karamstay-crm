@@ -190,8 +190,8 @@ export const PropertyDetail: React.FC<{ route: any; navigation: any }> = ({ rout
                   <Ionicons name="business-outline" size={14} color={colors.primary} style={{ marginRight: 4 }} />
                   <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600' }}>
                     Settlement Bank: {
-                      property.bank_account_key === 'hdfc_1' ? 'Mickey Enterprises - HDFC Gateway (KARMH1)' :
-                      property.bank_account_key === 'hdfc_2' ? 'Nest Living - HDFC Gateway (KARMH2)' :
+                      property.bank_account_key === 'hdfc_1' ? 'Nest Living - HDFC Gateway (KARMH1)' :
+                      property.bank_account_key === 'hdfc_2' ? 'Nest CoLiving - HDFC Gateway (KARMH2)' :
                       property.bank_account_key === 'nkgsb_1' ? 'NKGSB Co-op Bank (KARMN1)' :
                       property.bank_account_key.toUpperCase()
                     }

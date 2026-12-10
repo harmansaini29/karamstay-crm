@@ -72,8 +72,8 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
           value: b.key,
         }))
       : [
-          { label: 'Mickey Enterprises - HDFC Payment Gateway (KARMH1)', value: 'hdfc_1' },
-          { label: 'Nest Living - HDFC Payment Gateway (KARMH2)', value: 'hdfc_2' },
+          { label: 'Nest Living - HDFC Payment Gateway (KARMH1)', value: 'hdfc_1' },
+          { label: 'Nest CoLiving - HDFC Payment Gateway (KARMH2)', value: 'hdfc_2' },
         ];
 
   // Fetch properties details if in edit mode
@@ -141,18 +141,12 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
           if (addr.postalCode) setPincode(addr.postalCode);
           showToast('Location mapped successfully!', 'success');
         } else {
-          setAddress(`Dropped Pin: Sector 62, Noida (Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)})`);
-          setCity('Noida');
-          setState('Uttar Pradesh');
-          setPincode('201301');
-          showToast('Location reverse-geocoded to Sector 62', 'success');
+          setAddress(`Dropped Pin (Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)})`);
+          showToast('GPS coordinates captured! Fill city/address if needed.', 'success');
         }
       } catch (geocodeErr) {
-        setAddress(`Dropped Pin: DLF Phase 3 (Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)})`);
-        setCity('Gurugram');
-        setState('Haryana');
-        setPincode('122002');
-        showToast('Offline reverse-geocoded to DLF Phase 3', 'success');
+        setAddress(`Dropped Pin (Lat: ${lat.toFixed(4)}, Lon: ${lon.toFixed(4)})`);
+        showToast('GPS coordinates captured!', 'success');
       }
     } catch (err: any) {
       showToast('Error getting current location: ' + err.message, 'error');
@@ -359,14 +353,14 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
               label="City"
               value={city}
               onChangeText={setCity}
-              placeholder="e.g. Noida"
+              placeholder="e.g. Mumbai"
               style={{ width: '48%' }}
             />
             <Input
               label="State"
               value={state}
               onChangeText={setState}
-              placeholder="e.g. UP"
+              placeholder="e.g. Maharashtra"
               style={{ width: '48%' }}
             />
           </View>
@@ -375,7 +369,7 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
             label="Pincode"
             value={pincode}
             onChangeText={setPincode}
-            placeholder="e.g. 201301"
+            placeholder="e.g. 400072"
             keyboardType="numeric"
           />
 
