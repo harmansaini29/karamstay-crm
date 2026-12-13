@@ -15,6 +15,7 @@ import { Button } from '../../components/Button';
 import { Toast } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { BiometricSettingToggle } from '../../components/BiometricSettingToggle';
 
@@ -141,7 +142,8 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
           <View style={{ width: 40 }} />
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding }} keyboardShouldPersistTaps="handled">
+        <KeyboardSafeView>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding + 24 }} keyboardShouldPersistTaps="handled">
           <Input
             label="Late Fee Grace Days"
             value={graceDays}
@@ -205,6 +207,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
             style={{ marginTop: space.md }}
           />
         </ScrollView>
+        </KeyboardSafeView>
       </ResponsiveContainer>
     </SafeAreaView>
   );

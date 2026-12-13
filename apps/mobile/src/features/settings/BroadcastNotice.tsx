@@ -6,9 +6,8 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
@@ -118,7 +117,7 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardSafeView>
         <ResponsiveContainer>
         <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
         
@@ -169,7 +168,7 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
           />
         </ScrollView>
         </ResponsiveContainer>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 };

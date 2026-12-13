@@ -27,6 +27,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useFinancialMask } from '../../hooks/useFinancialMask';
+import { confirmAction } from '../../utils/dialogs';
 
 interface Unit {
   id: number;
@@ -361,13 +362,12 @@ export const UnitDetail: React.FC<{ route: any; navigation: any }> = ({ route, n
   });
 
   const handleDelete = () => {
-    Alert.alert(
+    confirmAction(
       'Delete Unit',
       'Are you sure you want to delete this rental unit? This action cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => deleteMutation.mutate() },
-      ]
+      () => deleteMutation.mutate(),
+      'Delete',
+      true
     );
   };
 
@@ -465,7 +465,7 @@ export const UnitDetail: React.FC<{ route: any; navigation: any }> = ({ route, n
           ) : null}
         </View>
 
-        <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 100 }}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingTop: space.md, paddingBottom: contentBottomPadding }}>
           {/* ── Unit Details Card ──────────────────────────────────────────── */}
           <Card style={{ borderWidth: 1, marginBottom: space.md }}>
             <View style={styles.titleRow}>
@@ -721,17 +721,12 @@ export const UnitDetail: React.FC<{ route: any; navigation: any }> = ({ route, n
                 {canManage && (
                   <TouchableOpacity
                     onPress={() => {
-                      Alert.alert(
+                      confirmAction(
                         'Vacate Bed',
                         'Are you sure you want to vacate this bed and restore it to available inventory?',
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Vacate Bed',
-                            style: 'destructive',
-                            onPress: () => occupiedBedId && vacateMutation.mutate([occupiedBedId]),
-                          },
-                        ]
+                        () => occupiedBedId && vacateMutation.mutate([occupiedBedId]),
+                        'Vacate Bed',
+                        true
                       );
                     }}
                     disabled={vacateMutation.isPending}

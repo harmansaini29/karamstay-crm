@@ -183,8 +183,8 @@ export const FinanceHome: React.FC<{ navigation: any }> = ({ navigation }) => {
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
       {/* Header */}
-      <View style={styles.header}>
-        <View>
+      <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
+        <View style={{ flex: 1, marginRight: space.sm }}>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
             FINANCIAL CENTER
           </Text>
@@ -197,7 +197,7 @@ export const FinanceHome: React.FC<{ navigation: any }> = ({ navigation }) => {
             label="Create Invoice"
             onPress={() => navigation.navigate('CreateInvoice')}
             size="compact"
-            style={{ width: 120 }}
+            style={{ minWidth: 122 }}
           />
         ) : null}
         {canMutate && activeTab === 'expenses' ? (
@@ -205,13 +205,13 @@ export const FinanceHome: React.FC<{ navigation: any }> = ({ navigation }) => {
             label="Record Expense"
             onPress={() => navigation.navigate('CreateExpense')}
             size="compact"
-            style={{ width: 120 }}
+            style={{ minWidth: 126 }}
           />
         ) : null}
       </View>
 
       {/* Segmented Sub Tabs */}
-      <View style={[styles.segmentedContainer, { borderColor: colors.border }]}>
+      <View style={[styles.segmentedContainer, { borderColor: colors.border, marginHorizontal: horizontalGutter }]}>
         {(['invoices', 'payments', 'expenses', 'reports'] as SubTab[]).map((tab) => (
           <TouchableOpacity
             key={tab}

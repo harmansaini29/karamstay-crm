@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Linking, AppState, Modal, TextInput, Clipboard } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Linking, AppState, TextInput, Clipboard, ScrollView } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -579,14 +580,16 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
         </View>
 
         {/* UPI App Selection Modal */}
-        <Modal
+        <KeyboardSafeModal
           visible={upiModalVisible}
-          transparent
+          variant="dialog"
+          maxWidth={440}
           animationType="slide"
           onRequestClose={() => setUpiModalVisible(false)}
+          overlayStyle={styles.modalOverlay}
         >
-          <View style={styles.modalOverlay}>
-            <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <View style={styles.modalHeader}>
                 <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.h3.fontSize }}>
                   Pay with UPI
@@ -643,19 +646,21 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
                 variant="secondary"
                 style={{ marginTop: space.sm }}
               />
-            </Card>
-          </View>
-        </Modal>
+            </ScrollView>
+          </Card>
+        </KeyboardSafeModal>
 
         {/* UTR Verification Input Modal */}
-        <Modal
+        <KeyboardSafeModal
           visible={utrModalVisible}
-          transparent
+          variant="dialog"
+          maxWidth={440}
           animationType="fade"
           onRequestClose={() => setUtrModalVisible(false)}
+          overlayStyle={styles.modalOverlay}
         >
-          <View style={styles.modalOverlay}>
-            <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.h3.fontSize, marginBottom: space.xs }}>
                 Submit UTR Reference
               </Text>
@@ -699,9 +704,9 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
                   style={{ flex: 1 }}
                 />
               </View>
-            </Card>
-          </View>
-        </Modal>
+            </ScrollView>
+          </Card>
+        </KeyboardSafeModal>
 
       </ResponsiveContainer>
     </SafeAreaView>

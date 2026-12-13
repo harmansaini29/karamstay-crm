@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   TextInput,
@@ -14,6 +13,7 @@ import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Toast } from '../../components/States';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BiometricPromptCard } from '../../components/BiometricPromptCard';
@@ -196,10 +196,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
       <SafeAreaView style={styles.safeArea}>
         <ResponsiveContainer maxWidth={440}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ flex: 1 }}
-          >
+          <KeyboardSafeView>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
@@ -472,7 +469,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
             </ScrollView>
-          </KeyboardAvoidingView>
+          </KeyboardSafeView>
         </ResponsiveContainer>
       </SafeAreaView>
     </View>
@@ -520,6 +517,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 40,
@@ -659,6 +658,7 @@ const styles = StyleSheet.create({
   },
   phoneTextInput: {
     flex: 1,
+    minWidth: 0,
     height: '100%',
     paddingHorizontal: 14,
     fontSize: 15,
@@ -677,6 +677,7 @@ const styles = StyleSheet.create({
   },
   standardTextInput: {
     flex: 1,
+    minWidth: 0,
     height: '100%',
     paddingHorizontal: 12,
     fontSize: 14.5,
@@ -764,8 +765,10 @@ const styles = StyleSheet.create({
   },
   featureRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
+    rowGap: 4,
     marginBottom: 10,
   },
   featureItem: {
@@ -801,8 +804,10 @@ const styles = StyleSheet.create({
   },
   footerLinksRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
+    rowGap: 6,
   },
   footerLink: {
     color: '#64748B',

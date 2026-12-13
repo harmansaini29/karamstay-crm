@@ -14,9 +14,13 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Ionicons } from '@expo/vector-icons';
+import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { confirmAction } from '../../utils/dialogs';
 
 export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, font, space, radius } = useTheme();
+  const { contentBottomPadding, horizontalGutter } = useResponsiveLayout();
 
   const [requestingExport, setRequestingExport] = useState(false);
   const [requestingDeletion, setRequestingDeletion] = useState(false);
@@ -46,30 +50,25 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
   };
 
   const handleRequestDeletion = async () => {
-    Alert.alert(
+    confirmAction(
       'Confirm Deletion Request',
       'Are you sure you want to request data and account deletion? This request will be audited. Action cannot be finalized if you have active leases or outstanding dues.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Request Deletion',
-          style: 'destructive',
-          onPress: async () => {
-            setRequestingDeletion(true);
-            try {
-              await apiClient.post('/users/me/deletion-request');
-              Alert.alert(
-                'Deletion Request Logged',
-                'Your deletion request has been submitted for review. An administrator will verify ledger balances and active contract states before processing.'
-              );
-            } catch (err: any) {
-              Alert.alert('Request Failed', parseApiError(err).message || 'Unable to submit request.');
-            } finally {
-              setRequestingDeletion(false);
-            }
-          },
-        },
-      ]
+      async () => {
+        setRequestingDeletion(true);
+        try {
+          await apiClient.post('/users/me/deletion-request');
+          Alert.alert(
+            'Deletion Request Logged',
+            'Your deletion request has been submitted for review. An administrator will verify ledger balances and active contract states before processing.'
+          );
+        } catch (err: any) {
+          Alert.alert('Request Failed', parseApiError(err).message || 'Unable to submit request.');
+        } finally {
+          setRequestingDeletion(false);
+        }
+      },
+      'Request Deletion',
+      true
     );
   };
 
@@ -77,18 +76,22 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-      <View style={styles.header}>
+      <ResponsiveContainer>
+      <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={handleBack}>
           <Ionicons name="arrow-back" size={20} color={colors.primary} />
           <Text style={{ color: colors.primary, marginLeft: space.xs, fontSize: font.body.fontSize }}>Back</Text>
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.headerTitle, { color: colors.text, fontSize: font.h3.fontSize, flex: 1, textAlign: 'center', marginHorizontal: space.xs }]}
+        >
           Privacy & Data Rights
         </Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 48 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: space.lg }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingTop: space.md, paddingBottom: contentBottomPadding }}>
         <Text style={[styles.descText, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
           In accordance with the Digital Personal Data Protection (DPDP) Act, 2023, you have the right to request a summary of the data we process, retrieve a portable copy of your records, or request deletion where processing is no longer required.
         </Text>
@@ -172,6 +175,7 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
           </View>
         </Card>
       </ScrollView>
+      </ResponsiveContainer>
     </SafeAreaView>
   );
 };

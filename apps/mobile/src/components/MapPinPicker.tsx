@@ -22,6 +22,7 @@ import {
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { color as semanticColor } from '../theme/tokens';
 
@@ -132,10 +133,13 @@ const buildLeafletHtml = (lat: number, lng: number): string => `
     currentLng = lng;
     document.getElementById('coords').textContent =
       lat.toFixed(6) + ', ' + lng.toFixed(6);
+    var msg = JSON.stringify({
+      type: 'PIN_MOVED', lat: lat, lng: lng
+    });
     if (window.ReactNativeWebView) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'PIN_MOVED', lat: lat, lng: lng
-      }));
+      window.ReactNativeWebView.postMessage(msg);
+    } else if (window.parent && window.parent !== window) {
+      window.parent.postMessage(msg, '*');
     }
   }
 
@@ -151,10 +155,13 @@ const buildLeafletHtml = (lat: number, lng: number): string => `
   });
 
   function confirmLocation() {
+    var msg = JSON.stringify({
+      type: 'CONFIRM', lat: currentLat, lng: currentLng
+    });
     if (window.ReactNativeWebView) {
-      window.ReactNativeWebView.postMessage(JSON.stringify({
-        type: 'CONFIRM', lat: currentLat, lng: currentLng
-      }));
+      window.ReactNativeWebView.postMessage(msg);
+    } else if (window.parent && window.parent !== window) {
+      window.parent.postMessage(msg, '*');
     }
   }
 
@@ -209,6 +216,7 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
   onCancel,
 }) => {
   const { colors, font, space, radius } = useTheme();
+  const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebView>(null);
 
   const [centerLat, setCenterLat] = useState<number>(initialLatitude ?? 19.1197);
@@ -246,9 +254,9 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
     }
   };
 
-  const handleWebViewMessage = async (event: WebViewMessageEvent) => {
+  const processPayload = async (rawData: string) => {
     try {
-      const payload = JSON.parse(event.nativeEvent.data);
+      const payload = JSON.parse(rawData);
 
       if (payload.type === 'CONFIRM') {
         setIsGeocoding(true);
@@ -266,6 +274,21 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onWebMessage = (event: MessageEvent) => {
+      if (typeof event.data === 'string') {
+        processPayload(event.data);
+      }
+    };
+    window.addEventListener('message', onWebMessage);
+    return () => window.removeEventListener('message', onWebMessage);
+  }, [visible, onConfirm]);
+
+  const handleWebViewMessage = async (event: WebViewMessageEvent) => {
+    await processPayload(event.nativeEvent.data);
+  };
+
   const html = buildLeafletHtml(centerLat, centerLng);
 
   return (
@@ -280,7 +303,11 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
         <View
           style={[
             pickerStyles.header,
-            { backgroundColor: colors.bg, borderBottomColor: colors.border },
+            {
+              backgroundColor: colors.bg,
+              borderBottomColor: colors.border,
+              paddingTop: Math.max(insets.top, 14),
+            },
           ]}
         >
           <TouchableOpacity
@@ -323,26 +350,35 @@ export const MapPinPicker: React.FC<MapPinPickerProps> = ({
           </View>
         )}
 
-        {/* Leaflet WebView */}
+        {/* Leaflet WebView / Web iframe */}
         {!isLocating && (
-          <WebView
-            ref={webViewRef}
-            style={{ flex: 1 }}
-            source={{ html }}
-            originWhitelist={['*']}
-            onMessage={handleWebViewMessage}
-            onLoad={() => setMapLoaded(true)}
-            javaScriptEnabled
-            domStorageEnabled
-            startInLoadingState={!mapLoaded}
-            renderLoading={() => (
-              <View style={[pickerStyles.overlay, { backgroundColor: colors.bg }]}>
-                <ActivityIndicator size="large" color={colors.primary} />
-              </View>
-            )}
-            // Required for Leaflet tile loading on Android
-            mixedContentMode={Platform.OS === 'android' ? 'always' : undefined}
-          />
+          Platform.OS === 'web' ? (
+            <iframe
+              srcDoc={html}
+              style={{ flex: 1, width: '100%', height: '100%', border: 'none' } as any}
+              onLoad={() => setMapLoaded(true)}
+              title="Property Location Map"
+            />
+          ) : (
+            <WebView
+              ref={webViewRef}
+              style={{ flex: 1 }}
+              source={{ html }}
+              originWhitelist={['*']}
+              onMessage={handleWebViewMessage}
+              onLoad={() => setMapLoaded(true)}
+              javaScriptEnabled
+              domStorageEnabled
+              startInLoadingState={!mapLoaded}
+              renderLoading={() => (
+                <View style={[pickerStyles.overlay, { backgroundColor: colors.bg }]}>
+                  <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+              )}
+              // Required for Leaflet tile loading on Android
+              mixedContentMode={Platform.OS === 'android' ? 'always' : undefined}
+            />
+          )
         )}
 
         {/* Hint bar */}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, TextInput, ScrollView } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -201,14 +202,16 @@ export const ApprovalsQueueScreen: React.FC<{ navigation: any }> = ({ navigation
       />
 
       {/* Rejection Reason Modal */}
-      <Modal
+      <KeyboardSafeModal
         visible={rejectionModalVisible}
-        transparent
+        variant="dialog"
+        maxWidth={440}
         animationType="fade"
         onRequestClose={() => setRejectionModalVisible(false)}
+        overlayStyle={styles.modalOverlay}
       >
-        <View style={styles.modalOverlay}>
-          <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.h3.fontSize, marginBottom: space.sm }}>
               Reject Payment
             </Text>
@@ -240,9 +243,9 @@ export const ApprovalsQueueScreen: React.FC<{ navigation: any }> = ({ navigation
                 style={{ flex: 1 }}
               />
             </View>
-          </Card>
-        </View>
-      </Modal>
+          </ScrollView>
+        </Card>
+      </KeyboardSafeModal>
     
       </ResponsiveContainer>
     </SafeAreaView>

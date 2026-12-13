@@ -5,11 +5,11 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Modal,
   ScrollView,
   TextInput,
   Alert,
 } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -304,19 +304,24 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
 
       {/* Details / Edit Modal */}
       {selectedTicket ? (
-        <Modal visible={!!selectedTicket} transparent animationType="slide">
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
-                  Ticket Details
-                </Text>
-                <TouchableOpacity onPress={() => setSelectedTicket(null)}>
-                  <Ionicons name="close" size={24} color={colors.text} />
-                </TouchableOpacity>
-              </View>
+        <KeyboardSafeModal
+          visible={!!selectedTicket}
+          variant="sheet"
+          maxWidth={560}
+          animationType="slide"
+          onRequestClose={() => setSelectedTicket(null)}
+        >
+          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
+                Ticket Details
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedTicket(null)}>
+                <Ionicons name="close" size={24} color={colors.text} />
+              </TouchableOpacity>
+            </View>
 
-              <ScrollView contentContainerStyle={{ padding: space.lg }}>
+            <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
                 <Card style={{ marginBottom: space.md, padding: space.md }}>
                   <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>CATEGORY & UNIT</Text>
                   <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.bodyStrong.fontSize, marginTop: 2 }}>
@@ -384,30 +389,29 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
                   </Card>
                 )}
               </ScrollView>
-            </View>
           </View>
-        </Modal>
+        </KeyboardSafeModal>
       ) : null}
 
       {/* Raise Ticket Modal */}
-      <Modal
+      <KeyboardSafeModal
         visible={isCreateModalOpen}
-        transparent
+        variant="sheet"
+        maxWidth={560}
         animationType="slide"
         onRequestClose={() => setIsCreateModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
-                Raise Maintenance Ticket
-              </Text>
-              <TouchableOpacity onPress={() => setIsCreateModalOpen(false)}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
+        <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
+          <View style={styles.modalHeader}>
+            <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
+              Raise Maintenance Ticket
+            </Text>
+            <TouchableOpacity onPress={() => setIsCreateModalOpen(false)}>
+              <Ionicons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+          </View>
 
-            <ScrollView contentContainerStyle={{ padding: space.lg }}>
+          <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
               <Input
                 label="Property"
                 value={selectedPropertyId}
@@ -501,9 +505,8 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
                 />
               </View>
             </ScrollView>
-          </View>
         </View>
-      </Modal>
+      </KeyboardSafeModal>
 
       </ResponsiveContainer>
     </SafeAreaView>
@@ -554,10 +557,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    maxHeight: '85%',
+    maxHeight: '100%',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    paddingBottom: 24,
+    paddingBottom: 16,
   },
   modalHeader: {
     flexDirection: 'row',

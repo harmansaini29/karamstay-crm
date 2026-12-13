@@ -9,6 +9,7 @@ import { Badge } from '../../components/Badge';
 import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 
@@ -85,9 +86,10 @@ export const TenantsList: React.FC<{ navigation: any }> = ({ navigation }) => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
+      <KeyboardSafeView>
       {/* Header */}
-      <View style={styles.header}>
-        <View>
+      <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
+        <View style={{ flex: 1, marginRight: space.sm }}>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
             TENANT ROSTER
           </Text>
@@ -99,12 +101,12 @@ export const TenantsList: React.FC<{ navigation: any }> = ({ navigation }) => {
           label="Add Tenant"
           onPress={() => navigation.navigate('TenantForm')}
           size="compact"
-          style={{ width: 110 }}
+          style={{ minWidth: 108 }}
         />
       </View>
 
       {/* Search & Filters */}
-      <View style={styles.filterSection}>
+      <View style={[styles.filterSection, { paddingHorizontal: horizontalGutter }]}>
         <View style={[styles.searchContainer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Ionicons name="search" size={16} color={colors.textMuted} style={{ marginRight: space.xs }} />
           <TextInput
@@ -155,6 +157,7 @@ export const TenantsList: React.FC<{ navigation: any }> = ({ navigation }) => {
         data={filteredTenants}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderTenantItem}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding }}
         removeClippedSubviews
         initialNumToRender={12}
@@ -169,6 +172,7 @@ export const TenantsList: React.FC<{ navigation: any }> = ({ navigation }) => {
         refreshing={isLoading}
         onRefresh={refetch}
       />
+      </KeyboardSafeView>
           </ResponsiveContainer>
     </SafeAreaView>
   );

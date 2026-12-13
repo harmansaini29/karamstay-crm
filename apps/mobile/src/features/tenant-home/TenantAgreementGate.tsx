@@ -17,6 +17,7 @@ import { View, ActivityIndicator, Text } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
+import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 
 interface Agreement {
   id: number;
@@ -84,11 +85,15 @@ export const TenantAgreementGate: React.FC<{ navigation: any }> = ({ navigation 
   }, [isLoading, agreements, tenancy]);
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.bg }}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: font.caption.fontSize }}>
-        Loading your profile…
-      </Text>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ResponsiveContainer style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={{ color: colors.textMuted, marginTop: 12, fontSize: font.caption.fontSize }}>
+            Loading your profile…
+          </Text>
+        </View>
+      </ResponsiveContainer>
     </View>
   );
 };

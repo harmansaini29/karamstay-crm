@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -173,8 +174,8 @@ export const TenantComplaintsScreen: React.FC = () => {
       <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
       
       {/* Header */}
-      <View style={styles.header}>
-        <View>
+      <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
+        <View style={{ flex: 1, marginRight: space.sm }}>
           <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
             MAINTENANCE HELP
           </Text>
@@ -186,7 +187,7 @@ export const TenantComplaintsScreen: React.FC = () => {
           label="Raise Ticket"
           onPress={() => setIsFormOpen(true)}
           size="compact"
-          style={{ width: 110 }}
+          style={{ minWidth: 108 }}
         />
       </View>
 
@@ -209,19 +210,24 @@ export const TenantComplaintsScreen: React.FC = () => {
       />
 
       {/* Create Modal */}
-      <Modal visible={isFormOpen} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
-                File a Complaint
-              </Text>
-              <TouchableOpacity onPress={() => setIsFormOpen(false)}>
-                <Ionicons name="close" size={24} color={colors.text} />
-              </TouchableOpacity>
-            </View>
+      <KeyboardSafeModal
+        visible={isFormOpen}
+        variant="sheet"
+        maxWidth={560}
+        animationType="slide"
+        onRequestClose={() => setIsFormOpen(false)}
+      >
+        <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
+          <View style={styles.modalHeader}>
+            <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
+              File a Complaint
+            </Text>
+            <TouchableOpacity onPress={() => setIsFormOpen(false)}>
+              <Ionicons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+          </View>
 
-            <ScrollView contentContainerStyle={{ padding: space.lg }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 28 }} keyboardShouldPersistTaps="handled">
               <Input
                 label="Complaint Category"
                 value={category}
@@ -246,7 +252,8 @@ export const TenantComplaintsScreen: React.FC = () => {
                 onChangeText={setDescription}
                 placeholder="e.g. Bathroom sink pipe leaks when tap is open."
                 error={errors.description}
-                style={{ height: 100 }}
+                multiline
+                style={{ minHeight: 100 }}
               />
 
               <Button
@@ -255,54 +262,58 @@ export const TenantComplaintsScreen: React.FC = () => {
                 loading={submitTicketMutation.isPending}
                 style={{ marginTop: space.md }}
               />
-            </ScrollView>
-          </View>
+          </ScrollView>
         </View>
-      </Modal>
+      </KeyboardSafeModal>
 
       {/* Details Modal */}
       {selectedTicket ? (
-        <Modal visible={!!selectedTicket} transparent animationType="slide">
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
-                  Ticket Details
-                </Text>
-                <TouchableOpacity onPress={() => setSelectedTicket(null)}>
-                  <Ionicons name="close" size={24} color={colors.text} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={{ padding: space.lg }}>
-                <Card style={{ padding: space.md, borderWidth: 1 }}>
-                  <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>CATEGORY</Text>
-                  <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.bodyStrong.fontSize, marginTop: 2 }}>
-                    {selectedTicket.category}
-                  </Text>
-
-                  <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold', marginTop: space.md }}>DESCRIPTION</Text>
-                  <Text style={{ color: colors.text, fontSize: font.body.fontSize, marginTop: 2 }}>
-                    {selectedTicket.description}
-                  </Text>
-
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md }}>
-                    <View>
-                      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>PRIORITY</Text>
-                      <Text style={{ color: '#EF4444', fontWeight: 'bold', fontSize: font.caption.fontSize, marginTop: 2 }}>
-                        {selectedTicket.priority.toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>STATUS</Text>
-                      <Badge status={selectedTicket.status} style={{ marginTop: 2 }} />
-                    </View>
-                  </View>
-                </Card>
-              </View>
+        <KeyboardSafeModal
+          visible={!!selectedTicket}
+          variant="sheet"
+          maxWidth={560}
+          animationType="slide"
+          dismissOnBackdropPress
+          onRequestClose={() => setSelectedTicket(null)}
+        >
+          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text, fontSize: font.h3.fontSize }]}>
+                Ticket Details
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedTicket(null)}>
+                <Ionicons name="close" size={24} color={colors.text} />
+              </TouchableOpacity>
             </View>
+
+            <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 28 }}>
+              <Card style={{ padding: space.md, borderWidth: 1 }}>
+                <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>CATEGORY</Text>
+                <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.bodyStrong.fontSize, marginTop: 2 }}>
+                  {selectedTicket.category}
+                </Text>
+
+                <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold', marginTop: space.md }}>DESCRIPTION</Text>
+                <Text style={{ color: colors.text, fontSize: font.body.fontSize, marginTop: 2 }}>
+                  {selectedTicket.description}
+                </Text>
+
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md }}>
+                  <View>
+                    <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>PRIORITY</Text>
+                    <Text style={{ color: '#EF4444', fontWeight: 'bold', fontSize: font.caption.fontSize, marginTop: 2 }}>
+                      {selectedTicket.priority.toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: 'bold' }}>STATUS</Text>
+                    <Badge status={selectedTicket.status} style={{ marginTop: 2 }} />
+                  </View>
+                </View>
+              </Card>
+            </ScrollView>
           </View>
-        </Modal>
+        </KeyboardSafeModal>
       ) : null}
     
       </ResponsiveContainer>
@@ -344,10 +355,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    maxHeight: '80%',
+    maxHeight: '100%',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    paddingBottom: 24,
+    paddingBottom: 16,
   },
   modalHeader: {
     flexDirection: 'row',

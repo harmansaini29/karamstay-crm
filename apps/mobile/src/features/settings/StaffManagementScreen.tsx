@@ -17,12 +17,11 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Modal,
   Alert,
   Platform,
-  KeyboardAvoidingView,
   ScrollView,
 } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
@@ -322,18 +321,15 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
         )}
 
         {/* Add Staff Modal */}
-        <Modal
+        <KeyboardSafeModal
           visible={modalVisible}
-          transparent
+          variant="sheet"
+          maxWidth={560}
           animationType="slide"
           onRequestClose={() => setModalVisible(false)}
+          overlayStyle={styles.modalOverlay}
         >
-          <View style={styles.modalOverlay}>
-            <KeyboardAvoidingView
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-              style={{ width: '100%' }}
-            >
-              <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
                   <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.h3.fontSize }}>
                     Add Staff Member
@@ -396,10 +392,8 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
                     style={{ marginTop: 16, marginBottom: Platform.OS === 'ios' ? 24 : 8 }}
                   />
                 </ScrollView>
-              </View>
-            </KeyboardAvoidingView>
           </View>
-        </Modal>
+        </KeyboardSafeModal>
       </ResponsiveContainer>
     </SafeAreaView>
   );
@@ -454,6 +448,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
-    maxHeight: '90%',
+    maxHeight: '100%',
   },
 });

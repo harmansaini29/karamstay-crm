@@ -25,7 +25,6 @@ import {
   TouchableOpacity,
   StyleSheet,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Image,
   ActivityIndicator,
@@ -44,6 +43,8 @@ import { Card } from '../../components/Card';
 import { LoadingSkeleton, ErrorState } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
+import { confirmAction } from '../../utils/dialogs';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { AgreementTrackerCard } from '../../components/AgreementTrackerCard';
 
@@ -133,9 +134,14 @@ const SIGNATURE_HTML = `
     function stopDraw(e) {
       if (!drawing) return;
       drawing = false;
-      if (window.ReactNativeWebView && hasStroke) {
+      if (hasStroke) {
         var dataUrl = canvas.toDataURL('image/png');
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'signature', data: dataUrl }));
+        var msg = JSON.stringify({ type: 'signature', data: dataUrl });
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(msg);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(msg, '*');
+        }
       }
     }
 
@@ -150,10 +156,16 @@ const SIGNATURE_HTML = `
     window.clearCanvas = function() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       hasStroke = false;
+      var msg = JSON.stringify({ type: 'clear' });
       if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'clear' }));
+        window.ReactNativeWebView.postMessage(msg);
+      } else if (window.parent && window.parent !== window) {
+        window.parent.postMessage(msg, '*');
       }
     };
+    window.addEventListener('message', function(ev) {
+      if (ev.data === 'CLEAR_SIGNATURE') window.clearCanvas();
+    });
   </script>
 </body>
 </html>
@@ -168,6 +180,24 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
   const { contentBottomPadding, horizontalGutter } = useResponsiveLayout();
   const qc = useQueryClient();
   const webViewRef = useRef<WebView>(null);
+  const webIframeRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onWebSigMsg = (event: MessageEvent) => {
+      if (typeof event.data !== 'string') return;
+      try {
+        const parsed = JSON.parse(event.data);
+        if (parsed.type === 'signature' && parsed.data) {
+          setSignature({ uri: parsed.data, base64: parsed.data });
+        } else if (parsed.type === 'clear') {
+          setSignature(null);
+        }
+      } catch {}
+    };
+    window.addEventListener('message', onWebSigMsg);
+    return () => window.removeEventListener('message', onWebSigMsg);
+  }, []);
 
   const getTodayFormatted = () => {
     const today = new Date();
@@ -373,7 +403,11 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
 
   const handleClearSignature = () => {
     setSignature(null);
-    webViewRef.current?.injectJavaScript('window.clearCanvas(); true;');
+    if (Platform.OS === 'web') {
+      webIframeRef.current?.contentWindow?.postMessage('CLEAR_SIGNATURE', '*');
+    } else {
+      webViewRef.current?.injectJavaScript('window.clearCanvas(); true;');
+    }
   };
 
   // ── Validation ─────────────────────────────────────────────────────────────
@@ -492,7 +526,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <KeyboardSafeView>
           {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={handleGoBack}>
@@ -865,26 +899,35 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
                   </View>
                 </View>
 
-                {/* Interactive WebView Drawing Pad */}
+                {/* Interactive Signature Drawing Pad */}
                 <View style={styles.signatureContainer}>
-                  <WebView
-                    ref={webViewRef}
-                    originWhitelist={['*']}
-                    source={{ html: SIGNATURE_HTML }}
-                    style={{ flex: 1, backgroundColor: '#F9FAFB' }}
-                    scrollEnabled={false}
-                    javaScriptEnabled
-                    onMessage={(event) => {
-                      try {
-                        const parsed = JSON.parse(event.nativeEvent.data);
-                        if (parsed.type === 'signature' && parsed.data) {
-                          setSignature({ uri: parsed.data, base64: parsed.data });
-                        } else if (parsed.type === 'clear') {
-                          setSignature(null);
-                        }
-                      } catch {}
-                    }}
-                  />
+                  {Platform.OS === 'web' ? (
+                    <iframe
+                      ref={webIframeRef}
+                      srcDoc={SIGNATURE_HTML}
+                      style={{ flex: 1, width: '100%', height: '100%', border: 'none', backgroundColor: '#F9FAFB' } as any}
+                      title="Signature Pad"
+                    />
+                  ) : (
+                    <WebView
+                      ref={webViewRef}
+                      originWhitelist={['*']}
+                      source={{ html: SIGNATURE_HTML }}
+                      style={{ flex: 1, backgroundColor: '#F9FAFB' }}
+                      scrollEnabled={false}
+                      javaScriptEnabled
+                      onMessage={(event) => {
+                        try {
+                          const parsed = JSON.parse(event.nativeEvent.data);
+                          if (parsed.type === 'signature' && parsed.data) {
+                            setSignature({ uri: parsed.data, base64: parsed.data });
+                          } else if (parsed.type === 'clear') {
+                            setSignature(null);
+                          }
+                        } catch {}
+                      }}
+                    />
+                  )}
                   {!signature && (
                     <View style={[styles.signatureWatermark, { pointerEvents: 'none' }]}>
                       <Ionicons name="pencil-outline" size={18} color="#9CA3AF" />
@@ -917,19 +960,17 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
                   Alert.alert('Incomplete Form', err);
                   return;
                 }
-                Alert.alert(
+                confirmAction(
                   'Confirm Submission',
                   'Your details will be compiled into a Paying Guest Word Agreement (.docx) and sent to the owner and staff.',
-                  [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Submit Details', onPress: () => submitMutation.mutate() },
-                  ]
+                  () => submitMutation.mutate(),
+                  'Submit Details'
                 );
               }}
               style={{ marginTop: space.sm, marginBottom: space.xl }}
             />
           </ScrollView>
-        </KeyboardAvoidingView>
+        </KeyboardSafeView>
       </ResponsiveContainer>
     </SafeAreaView>
   );

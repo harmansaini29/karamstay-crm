@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   TextInput,
@@ -16,6 +15,7 @@ import { Toast } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { BrandLogo } from '../../components/BrandLogo';
 
 interface OtpScreenProps {
@@ -132,10 +132,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
 
       <SafeAreaView style={styles.safeArea}>
         <ResponsiveContainer maxWidth={440}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ flex: 1 }}
-          >
+          <KeyboardSafeView>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
@@ -279,7 +276,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
                 </View>
               </View>
             </ScrollView>
-          </KeyboardAvoidingView>
+          </KeyboardSafeView>
         </ResponsiveContainer>
       </SafeAreaView>
     </View>
@@ -323,6 +320,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 40,
@@ -442,11 +441,13 @@ const styles = StyleSheet.create({
   pinBoxesRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
     width: '100%',
   },
   pinBox: {
-    width: 48,
-    height: 54,
+    flex: 1,
+    maxWidth: 46,
+    height: 52,
     borderRadius: 14,
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
@@ -475,9 +476,13 @@ const styles = StyleSheet.create({
   },
   hiddenInput: {
     position: 'absolute',
-    opacity: 0,
-    width: 1,
-    height: 1,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.01,
+    color: 'transparent',
+    fontSize: 16,
   },
   errorText: {
     color: '#EF4444',
@@ -558,8 +563,10 @@ const styles = StyleSheet.create({
   },
   featureRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
+    rowGap: 4,
     marginBottom: 10,
   },
   featureItem: {

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
+import { confirmAction } from '../../utils/dialogs';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -135,23 +137,18 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
     }
     setErrorMsg('');
 
-    Alert.alert(
+    confirmAction(
       'Confirm Check-out',
       'This action is final, irreversible, and will vacate the rental unit. Are you sure you want to proceed?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm Check-out',
-          style: 'destructive',
-          onPress: () => {
-            const payload = {
-              move_out_date: moveOutDate,
-              damage_charges: [],
-            };
-            checkoutMutation.mutate(payload);
-          },
-        },
-      ]
+      () => {
+        const payload = {
+          move_out_date: moveOutDate,
+          damage_charges: [],
+        };
+        checkoutMutation.mutate(payload);
+      },
+      'Confirm Check-out',
+      true
     );
   };
 
@@ -169,10 +166,7 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
+      <KeyboardSafeView>
         <ResponsiveContainer>
           <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
 
@@ -264,7 +258,7 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
           />
         </ScrollView>
       </ResponsiveContainer>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </SafeAreaView>
   );
 };

@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Modal,
   FlatList,
   StyleSheet,
   ViewStyle,
@@ -15,6 +14,7 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { color as semanticColor } from '../theme/tokens';
 import { Ionicons } from '@expo/vector-icons';
+import { KeyboardSafeModal } from './KeyboardSafeContainer';
 
 interface InputProps {
   label?: string;
@@ -123,9 +123,15 @@ export const Input: React.FC<InputProps> = ({
           <Text style={{ color: semanticColor.error.fg, fontSize: 12, marginTop: space.xs }}>{error}</Text>
         ) : null}
 
-        <Modal visible={isSelectOpen} transparent animationType="slide" onRequestClose={() => setIsSelectOpen(false)}>
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
+        <KeyboardSafeModal
+          visible={isSelectOpen}
+          variant="sheet"
+          animationType="slide"
+          dismissOnBackdropPress
+          onRequestClose={() => setIsSelectOpen(false)}
+          overlayStyle={styles.modalOverlay}
+        >
+          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl }]}>
               {/* Drag Indicator Handle */}
               <View style={[styles.dragHandle, { backgroundColor: colors.border }]} />
               
@@ -138,6 +144,7 @@ export const Input: React.FC<InputProps> = ({
               <FlatList
                 data={options}
                 keyExtractor={(item) => item.value}
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ paddingBottom: space.xl }}
                 renderItem={({ item }) => {
                   const isSelected = item.value === value;
@@ -170,9 +177,8 @@ export const Input: React.FC<InputProps> = ({
                   );
                 }}
               />
-            </View>
           </View>
-        </Modal>
+        </KeyboardSafeModal>
       </View>
     );
   };
@@ -225,9 +231,16 @@ export const Input: React.FC<InputProps> = ({
     }
 
     return (
-      <Modal visible={isCalendarOpen} transparent animationType="fade" onRequestClose={() => setIsCalendarOpen(false)}>
-        <View style={styles.calendarOverlay}>
-          <View style={[styles.calendarCard, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }]}>
+      <KeyboardSafeModal
+        visible={isCalendarOpen}
+        variant="dialog"
+        maxWidth={380}
+        animationType="fade"
+        dismissOnBackdropPress
+        onRequestClose={() => setIsCalendarOpen(false)}
+        overlayStyle={styles.calendarOverlay}
+      >
+        <View style={[styles.calendarCard, { backgroundColor: colors.surface, borderRadius: radius.lg, borderColor: colors.border }]}>
             {/* Header: Month / Year / Nav */}
             <View style={styles.calNavHeader}>
               <TouchableOpacity onPress={prevMonth} style={styles.calNavBtn}>
@@ -353,9 +366,8 @@ export const Input: React.FC<InputProps> = ({
                 <Text style={{ color: colors.text, fontWeight: 'bold' }}>Done</Text>
               </TouchableOpacity>
             </View>
-          </View>
         </View>
-      </Modal>
+      </KeyboardSafeModal>
     );
   };
 
@@ -441,7 +453,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    maxHeight: '60%',
+    maxHeight: '100%',
     paddingBottom: 24,
   },
   dragHandle: {

@@ -91,8 +91,8 @@ export const PropertiesList: React.FC<{ navigation: any }> = ({ navigation }) =>
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
-        <View style={styles.header}>
-          <View>
+        <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
+          <View style={{ flex: 1, marginRight: space.sm }}>
             <Text style={[styles.subtitle, { color: colors.textMuted, fontSize: font.caption.fontSize }]}>
               MANAGE PORTFOLIO
             </Text>
@@ -105,7 +105,7 @@ export const PropertiesList: React.FC<{ navigation: any }> = ({ navigation }) =>
               label="Add"
               onPress={() => navigation.navigate('PropertyForm', {})}
               size="compact"
-              style={{ width: 80 }}
+              style={{ minWidth: 80 }}
             />
           ) : null}
         </View>

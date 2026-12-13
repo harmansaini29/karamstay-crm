@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Alert } from 'react-native';
+import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -273,7 +274,10 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding }}>
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding }}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Profile Card */}
         <Card style={{ borderWidth: 1, marginBottom: space.md }}>
           <View style={styles.titleRow}>
@@ -547,14 +551,16 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
       </ScrollView>
 
       {/* Edit Rent Modal (Owner Only) */}
-      <Modal
+      <KeyboardSafeModal
         visible={isEditRentModalOpen}
-        transparent
+        variant="dialog"
+        maxWidth={400}
         animationType="fade"
         onRequestClose={() => setIsEditRentModalOpen(false)}
+        overlayStyle={styles.modalOverlay}
       >
-        <View style={styles.modalOverlay}>
-          <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Card style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: font.h3.fontSize, marginBottom: space.xs }}>
               Modify Agreed Monthly Rent
             </Text>
@@ -585,9 +591,9 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
                 style={{ flex: 1 }}
               />
             </View>
-          </Card>
-        </View>
-      </Modal>
+          </ScrollView>
+        </Card>
+      </KeyboardSafeModal>
 
       </ResponsiveContainer>
     </SafeAreaView>

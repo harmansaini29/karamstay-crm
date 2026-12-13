@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -154,10 +155,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
         <View style={{ width: 40 }} />
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1 }}
-      >
+      <KeyboardSafeView>
         <ScrollView contentContainerStyle={{ paddingHorizontal: horizontalGutter, paddingBottom: contentBottomPadding + 40 }} keyboardShouldPersistTaps="handled">
         <Input
           label="Full Name"
@@ -237,7 +235,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
           style={{ marginTop: space.md }}
         />
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     
       </ResponsiveContainer>
     </SafeAreaView>
