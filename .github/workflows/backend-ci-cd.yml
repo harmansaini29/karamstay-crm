@@ -1,18 +1,7 @@
-name: Backend CI/CD
+name: Backend CI
 
-# Lint and test on every push/PR touching the backend.
-# Build + push to ECR and deploy to ECS on pushes to main only,
-# gated behind the 'production' GitHub Environment (requires human approval —
-# configure under Settings -> Environments).
-#
-# Required repo variables (Settings -> Secrets and variables -> Actions -> Variables tab):
-#   AWS_REGION              e.g. ap-south-1
-#   AWS_OIDC_ROLE_ARN       output of 	erraform output github_actions_role_arn
-#   ECR_REPOSITORY_URL      output of 	erraform output ecr_repository_url
-#   ECS_CLUSTER_NAME        output of 	erraform output ecs_cluster_name
-#   ECS_SERVICE_NAME        output of 	erraform output ecs_service_name
-#
-# Authenticates using scoped IAM user (karamstay-ci) stored in GitHub Secrets.
+# Lint, run Alembic migrations, and run full pytest suite on pushes/PRs touching backend.
+# Production deploys directly to AWS Lightsail via `infra/docker-compose/deploy.sh` (not ECS/ECR).
 
 on:
   push:
@@ -27,14 +16,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
-
-env:
-  AWS_REGION: ${{ vars.AWS_REGION || secrets.AWS_REGION || 'ap-south-1' }}
-  AWS_OIDC_ROLE_ARN: ${{ vars.AWS_OIDC_ROLE_ARN || secrets.AWS_OIDC_ROLE_ARN || 'arn:aws:iam::907079642634:role/karamstay-prod-github-actions' }}
-  ECR_REPOSITORY_URL: ${{ vars.ECR_REPOSITORY_URL || secrets.ECR_REPOSITORY_URL || '907079642634.dkr.ecr.ap-south-1.amazonaws.com/karamstay-prod-backend' }}
-  ECS_CLUSTER_NAME: ${{ vars.ECS_CLUSTER_NAME || secrets.ECS_CLUSTER_NAME || 'karamstay-prod' }}
-  ECS_SERVICE_NAME: ${{ vars.ECS_SERVICE_NAME || secrets.ECS_SERVICE_NAME || 'karamstay-prod-service' }}
 
 defaults:
   run:
@@ -86,80 +67,3 @@ jobs:
 
       - name: Test (pytest)
         run: pytest
-
-  build-and-push:
-    name: Build & push image to ECR
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write   # required for OIDC AssumeRoleWithWebIdentity
-      contents: read
-    outputs:
-      image_uri: ${{ steps.push.outputs.image_uri }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Log in to Amazon ECR
-        id: ecr-login
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build image
-        working-directory: ${{ github.workspace }}
-        run: |
-          docker build \
-            -f apps/backend/Dockerfile \
-            -t "${{ env.ECR_REPOSITORY_URL }}:${{ github.sha }}" \
-            apps/backend
-
-      - name: Push image to ECR
-        id: push
-        run: |
-          docker push "${{ env.ECR_REPOSITORY_URL }}:${{ github.sha }}"
-          echo "image_uri=${{ env.ECR_REPOSITORY_URL }}:${{ github.sha }}" >> "$GITHUB_OUTPUT"
-
-  deploy:
-    name: Deploy to Amazon ECS
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    environment: production          # pauses for human approval in GitHub UI
-    concurrency:
-      group: backend-prod-deploy
-      cancel-in-progress: false
-    permissions:
-      id-token: write
-      contents: read
-
-    steps:
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Update ECS task definition with new image
-        id: task-def
-        uses: aws-actions/amazon-ecs-render-task-definition@v1
-        with:
-          task-definition-family: karamstay-prod
-          container-name: api
-          image: ${{ needs.build-and-push.outputs.image_uri }}
-
-      - name: Deploy to ECS service
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
-        with:
-          task-definition: ${{ steps.task-def.outputs.task-definition }}
-          service: ${{ env.ECS_SERVICE_NAME }}
-          cluster: ${{ env.ECS_CLUSTER_NAME }}
-          wait-for-service-stability: true
-          wait-for-minutes: 15
