@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
+import { Platform } from 'react-native';
 import { storage } from '../utils/storage';
 import { syncBiometricSessionTokens } from '../utils/biometrics';
 // Mock DB — loaded only when EXPO_PUBLIC_MOCK_API === 'true'
@@ -157,59 +158,221 @@ apiClient.interceptors.response.use(
   }
 );
 
-// Helper to normalize backend error responses
+const FIELD_LABELS: Record<string, string> = {
+  email: 'Email address',
+  password: 'Password',
+  phone: 'Phone number',
+  code: 'OTP verification code',
+  name: 'Name',
+  first_name: 'First name',
+  last_name: 'Last name',
+  address: 'Address',
+  monthly_rent: 'Monthly rent',
+  security_deposit: 'Security deposit',
+  paperwork_fee: 'Paperwork fee',
+  token_amount: 'Token amount',
+  billing_day: 'Billing day',
+  start_date: 'Start date',
+  move_out_date: 'Move-out date',
+  tenant_id: 'Tenant',
+  property_id: 'Property',
+  unit_id: 'Unit',
+  tenancy_id: 'Tenancy',
+  due_date: 'Due date',
+  expense_date: 'Expense date',
+  billing_period: 'Billing period',
+  amount: 'Amount',
+  category: 'Category',
+  unit_no: 'Unit number',
+  unit_type: 'Unit type',
+  property_type: 'Property type',
+};
+
+function humanizeFieldName(rawField: string): string {
+  const leaf = rawField.split('.').pop() || rawField;
+  if (FIELD_LABELS[leaf]) return FIELD_LABELS[leaf];
+  return leaf
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+// Helper to normalize backend error responses into clear, user-friendly notifications
 export const parseApiError = (error: any): ApiError => {
+  const reqUrl = String(error?.config?.url || '');
+  const isAuthLogin = reqUrl.includes('/auth/login');
+  const isOtpVerify = reqUrl.includes('/auth/otp/verify');
+  const isAuthRoute = reqUrl.includes('/auth/');
+
   if (error?.response) {
     const status = error.response.status;
     const data = error.response.data;
 
-    let message = 'An error occurred';
+    let rawMessage = '';
     if (typeof data?.detail === 'string') {
-      message = data.detail;
+      rawMessage = data.detail;
     } else if (Array.isArray(data?.detail) && data.detail.length > 0) {
-      message = data.detail
+      rawMessage = data.detail
         .map((d: any) => {
-          const field = Array.isArray(d.loc)
-            ? d.loc.filter((l: any) => l !== 'body').join('.')
-            : '';
-          return field ? `${field}: ${d.msg || JSON.stringify(d)}` : d.msg || JSON.stringify(d);
+          const locParts = Array.isArray(d.loc)
+            ? d.loc.filter((l: any) => l !== 'body' && l !== 'query' && l !== 'path')
+            : [];
+          const field = locParts.length > 0 ? humanizeFieldName(String(locParts[locParts.length - 1])) : '';
+          const msgText = String(d.msg || 'Invalid value').replace(/^Value error,\s*/i, '');
+          return field ? `${field}: ${msgText}` : msgText;
         })
-        .join('; ');
+        .join(' | ');
     } else if (typeof data?.message === 'string') {
-      message = data.message;
+      rawMessage = data.message;
     } else if (typeof data?.error === 'string') {
-      message = data.error;
-    } else if (error.message) {
-      message = error.message;
+      rawMessage = data.error;
+    } else if (typeof error.message === 'string') {
+      rawMessage = error.message;
+    }
+
+    if (status === 401) {
+      const msg = isAuthLogin
+        ? 'Wrong email or password. Please check your credentials and try again.'
+        : isOtpVerify
+        ? 'Wrong or expired OTP code. Please check the 6-digit code and try again.'
+        : rawMessage && !/unauthorized|credentials/i.test(rawMessage)
+        ? rawMessage
+        : 'Your session has expired. Please sign in again to continue.';
+      return {
+        code: data?.code || 'UNAUTHORIZED',
+        message: msg,
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 403) {
+      return {
+        code: data?.code || 'FORBIDDEN',
+        message:
+          rawMessage && rawMessage !== 'Forbidden'
+            ? rawMessage
+            : 'You do not have permission to access or perform this action.',
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 404) {
+      const isGenericNotFound =
+        !rawMessage ||
+        rawMessage.trim().toLowerCase() === 'not found' ||
+        /not implemented|coming soon/i.test(rawMessage);
+      return {
+        code: data?.code || 'NOT_FOUND',
+        message: isGenericNotFound
+          ? 'This section or feature is currently under construction. Please check back later.'
+          : rawMessage,
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 409) {
+      return {
+        code: data?.code || 'CONFLICT',
+        message:
+          rawMessage ||
+          'This entry conflicts with an existing record. Please check the details and try again.',
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 422) {
+      const cleanValidation =
+        rawMessage && rawMessage !== 'Unprocessable Entity'
+          ? `Please check the unfilled or invalid fields: ${rawMessage}`
+          : 'Some required fields or agreements are missing or invalid. Please check your entries and try again.';
+      return {
+        code: data?.code || 'VALIDATION_ERROR',
+        message: cleanValidation,
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 429) {
+      const lower = rawMessage.toLowerCase();
+      const isDailyOtp = lower.includes('5 otp') || lower.includes('daily') || lower.includes('per day');
+      return {
+        code: data?.code || 'RATE_LIMITED',
+        message: isDailyOtp
+          ? 'Daily OTP limit reached (max 5 OTPs per day). Please wait until tomorrow or use Biometrics / Phone PIN to sign in.'
+          : 'Too many attempts. Please wait for some time and try again.',
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 501) {
+      return {
+        code: data?.code || 'UNDER_CONSTRUCTION',
+        message: 'This feature is currently under construction. Please try again later.',
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status === 502 || status === 503 || status === 504) {
+      return {
+        code: 'MAINTENANCE',
+        message: isAuthRoute
+          ? 'Sorry, you are unable to log in right now because the app is under maintenance. Please wait a short while and try again.'
+          : 'The app is temporarily under maintenance. Please wait a short while and try again.',
+        details: data?.details || data?.detail || null,
+      };
+    }
+
+    if (status >= 500) {
+      return {
+        code: data?.code || 'SERVER_ERROR',
+        message:
+          rawMessage && !/internal server error/i.test(rawMessage)
+            ? rawMessage
+            : 'Something went wrong on our server. Please wait a moment and try again.',
+        details: data?.details || data?.detail || null,
+      };
     }
 
     return {
-      code:
-        data?.code ||
-        (status === 401
-          ? 'UNAUTHORIZED'
-          : status === 403
-          ? 'FORBIDDEN'
-          : status === 404
-          ? 'NOT_FOUND'
-          : 'HTTP_ERROR'),
-      message,
+      code: data?.code || 'HTTP_ERROR',
+      message: rawMessage || 'Something went wrong. Please check and try again.',
       details: data?.details || data?.detail || null,
     };
   }
 
+  if (error?.code === 'ECONNABORTED' || /timeout/i.test(String(error?.message || ''))) {
+    return {
+      code: 'TIMEOUT_ERROR',
+      message: 'Request timed out. Please wait a moment and try again.',
+      details: null,
+    };
+  }
+
   if (error?.request) {
-    const detailMsg = error?.message ? ` (${error.message})` : '';
+    const isWebLocalhost =
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      (window.location?.hostname === 'localhost' || window.location?.hostname === '127.0.0.1');
+    const pointsToLiveApi = BASE_URL.includes('api.karamstay.in');
+
+    if (isWebLocalhost && pointsToLiveApi) {
+      return {
+        code: 'CORS_OR_NETWORK_ERROR',
+        message:
+          'Local browser (localhost) cannot connect directly to api.karamstay.in due to CORS security. Point EXPO_PUBLIC_API_BASE_URL to http://localhost:8000/api/v1 for local testing, or open https://app.karamstay.in.',
+        details: null,
+      };
+    }
+
     return {
       code: 'NETWORK_ERROR',
-      message: `Unable to connect to server${detailMsg}. Please check your internet connection.`,
+      message: 'Unable to connect to the server. Please check your internet connection and try again.',
       details: null,
     };
   }
 
   return {
-    code: 'UNKNOWN_ERROR',
-    message: error?.message || 'An unexpected error occurred',
+    code: error?.code || 'UNKNOWN_ERROR',
+    message: error?.message || 'An unexpected error occurred. Please try again.',
     details: null,
   };
 };

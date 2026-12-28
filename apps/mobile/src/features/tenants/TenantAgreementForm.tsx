@@ -24,7 +24,6 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   Platform,
   Image,
   ActivityIndicator,
@@ -44,7 +43,7 @@ import { LoadingSkeleton, ErrorState } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
-import { confirmAction } from '../../utils/dialogs';
+import { confirmAction, notifyAlert } from '../../utils/dialogs';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { AgreementTrackerCard } from '../../components/AgreementTrackerCard';
 
@@ -314,7 +313,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Denied', 'Gallery access is required to select photograph.');
+        notifyAlert('Permission Denied', 'Gallery access is required to select photograph.', { type: 'warning' });
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -337,7 +336,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
         setTenantPhoto({ uri: asset.uri, base64: b64 || '' });
       }
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not pick photograph');
+      notifyAlert('Check Error', e?.message || 'Could not pick photograph', { type: 'error' });
     }
   };
 
@@ -345,7 +344,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Denied', 'Gallery access is required to select Aadhaar document.');
+        notifyAlert('Permission Denied', 'Gallery access is required to select Aadhaar document.', { type: 'warning' });
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -367,7 +366,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
         setAadharCard({ uri: asset.uri, base64: b64 || '' });
       }
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not pick Aadhaar document');
+      notifyAlert('Check Error', e?.message || 'Could not pick Aadhaar document', { type: 'error' });
     }
   };
 
@@ -375,7 +374,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permission Denied', 'Gallery access is required to select signature file.');
+        notifyAlert('Permission Denied', 'Gallery access is required to select signature file.', { type: 'warning' });
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -397,7 +396,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
         setSignature({ uri: asset.uri, base64: b64 || '' });
       }
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Could not pick signature');
+      notifyAlert('Check Error', e?.message || 'Could not pick signature', { type: 'error' });
     }
   };
 
@@ -485,14 +484,14 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
       qc.invalidateQueries({ queryKey: ['agreements'] });
       qc.invalidateQueries({ queryKey: ['my-agreements'] });
       setSubmitted(true);
-      Alert.alert(
-        'Thank You!',
-        'Your details have been submitted successfully and the agreement is being generated.',
-        [{ text: 'OK', onPress: handleGoBack }]
+      notifyAlert(
+        'Done Successfully!',
+        'Your agreement details have been submitted successfully and the Word agreement is ready.',
+        { type: 'success', onOk: handleGoBack, delayMs: 1400 }
       );
     },
     onError: (err: any) => {
-      Alert.alert('Submission Failed', parseApiError(err).message);
+      notifyAlert('Submission Failed', parseApiError(err).message, { type: 'error' });
     },
   });
 
@@ -957,7 +956,7 @@ export const TenantAgreementForm: React.FC<{ route: any; navigation: any }> = ({
               onPress={() => {
                 const err = validate();
                 if (err) {
-                  Alert.alert('Incomplete Form', err);
+                  notifyAlert('Unfilled Agreement Details', err, { type: 'warning' });
                   return;
                 }
                 confirmAction(

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { confirmAction } from '../../utils/dialogs';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../components/Card';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast, LoadingSkeleton, ErrorState } from '../../components/States';
+import { LoadingSkeleton, ErrorState } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -47,15 +48,10 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
   const [depositRefund, setDepositRefund] = useState(0);
 
   // UI States
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // Queries
@@ -119,7 +115,7 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
       queryClient.invalidateQueries({ queryKey: ['property-units'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
 
-      showToast('Checkout executed successfully!', 'success');
+      showToast('Checkout executed successfully!', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.navigate('TenantsList');
       }, 1500);
@@ -133,6 +129,7 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
     const damageVal = isStaff ? 0 : (parseFloat(damageAmount) || 0);
     if (!isStaff && (isNaN(damageVal) || damageVal < 0)) {
       setErrorMsg('Damage amount must be a positive number');
+      showToast('Damage amount must be 0 or a positive number.', 'warning', 'Check Details');
       return;
     }
     setErrorMsg('');
@@ -168,8 +165,6 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <KeyboardSafeView>
         <ResponsiveContainer>
-          <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-
           <View style={styles.header}>
             <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={20} color={colors.primary} />

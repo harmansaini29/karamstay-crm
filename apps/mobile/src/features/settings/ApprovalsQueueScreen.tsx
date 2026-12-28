@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, Alert, TextInput, ScrollView } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
+import { confirmAction, notifyAlert } from '../../utils/dialogs';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -62,30 +63,25 @@ export const ApprovalsQueueScreen: React.FC<{ navigation: any }> = ({ navigation
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
       
-      Alert.alert(
-        'Payment Verified',
-        variables.approve ? 'Payment approved and invoice settled successfully.' : 'Payment rejected.'
+      notifyAlert(
+        'Done Successfully',
+        variables.approve ? 'Payment approved and invoice settled successfully.' : 'Payment rejected.',
+        { type: variables.approve ? 'success' : 'info' }
       );
     },
     onError: (err: any) => {
-      Alert.alert('Verification Failed', parseApiError(err).message || 'Unable to update payment status.');
+      notifyAlert('Verification Failed', parseApiError(err).message || 'Unable to update payment status.', { type: 'error' });
     },
   });
 
   const handleApprove = (id: number) => {
-    Alert.alert(
+    confirmAction(
       'Confirm Approval',
       'Are you sure you want to approve this UPI payment? Please verify the UTR in your bank ledger first.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Approve',
-          style: 'default',
-          onPress: () => {
-            verifyPaymentMutation.mutate({ id, approve: true });
-          },
-        },
-      ]
+      () => {
+        verifyPaymentMutation.mutate({ id, approve: true });
+      },
+      'Approve'
     );
   };
 
@@ -97,7 +93,7 @@ export const ApprovalsQueueScreen: React.FC<{ navigation: any }> = ({ navigation
 
   const handleConfirmReject = () => {
     if (!rejectionReason.trim()) {
-      Alert.alert('Error', 'Please provide a reason for rejection.');
+      notifyAlert('Unfilled Details', 'Please provide a reason for rejection.', { type: 'warning' });
       return;
     }
     if (selectedPaymentId) {

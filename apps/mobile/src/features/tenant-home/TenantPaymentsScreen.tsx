@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Alert, Linking, AppState, TextInput, Clipboard, ScrollView } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, ActivityIndicator, Linking, AppState, TextInput, Clipboard, ScrollView } from 'react-native';
 import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
+import { notifyAlert } from '../../utils/dialogs';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -155,9 +156,10 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
 
     const upiId = resolvePaymentUpiId().trim();
     if (!upiId) {
-      Alert.alert(
+      notifyAlert(
         'Payment Setup Pending',
-        'Property UPI ID is not configured yet. Please use your Virtual Account details or contact property management.'
+        'Property UPI ID is not configured yet. Please use your Virtual Account details or contact property management.',
+        { type: 'warning' }
       );
       return;
     }
@@ -185,7 +187,7 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
         await Linking.openURL(`upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`);
       } catch (genErr) {
         // Device lacks UPI apps
-        Alert.alert('UPI Apps Missing', 'No compatible UPI apps were found. Opening verification entry form directly.');
+        notifyAlert('UPI Apps Missing', 'No compatible UPI apps were found. Opening verification entry form directly.', { type: 'info' });
         setUpiModalVisible(false);
         setUtrModalVisible(true);
         setIsWaitingForUtr(false);
@@ -213,13 +215,14 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
 
       setUtrModalVisible(false);
       setUtrCode('');
-      Alert.alert(
-        'Transaction Logged',
-        'Your payment is now pending verification. Staff will audit the transaction ledger shortly.'
+      notifyAlert(
+        'Done Successfully',
+        'Your payment is now pending verification. Staff will audit the ledger shortly.',
+        { type: 'success' }
       );
       onRefresh();
     } catch (err: any) {
-      Alert.alert('Verification Submission Failed', parseApiError(err).message || 'Unable to submit payment details.');
+      notifyAlert('Verification Submission Failed', parseApiError(err).message || 'Unable to submit payment details.', { type: 'error' });
     } finally {
       setIsProcessingPayment(false);
       setPaymentStep('');
@@ -260,7 +263,7 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
     } catch {
       // ignore
     }
-    Alert.alert('Copied to Clipboard', `${label}: ${text}`);
+    notifyAlert('Copied to Clipboard', `${label}: ${text}`, { type: 'success' });
   };
 
   const handleLaunchSmartCollectUpi = async (vpa: string, payeeName: string, amount?: number) => {
@@ -272,7 +275,7 @@ export const TenantPaymentsScreen: React.FC<{ navigation: any }> = ({ navigation
     try {
       await Linking.openURL(url);
     } catch {
-      Alert.alert('UPI Apps Missing', `Please copy UPI ID (${vpa}) and use your banking app to complete payment.`);
+      notifyAlert('UPI Apps Missing', `Please copy UPI ID (${vpa}) and use your banking app to complete payment.`, { type: 'info' });
     }
   };
 

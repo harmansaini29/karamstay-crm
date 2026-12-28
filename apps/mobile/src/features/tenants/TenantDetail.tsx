@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, TextInput } from 'react-native';
 import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
+import { confirmAction, notifyAlert } from '../../utils/dialogs';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -138,9 +139,10 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
         ag.status === 'pending_tenant_fill' ||
         ag.tracker_stage < 1
       ) {
-        Alert.alert(
+        notifyAlert(
           'Agreement Status',
-          'Not filled yet: The tenant has not filled or submitted the agreement details form yet.'
+          'Not filled yet: The tenant has not filled or submitted the agreement details form yet.',
+          { type: 'info' }
         );
       } else {
         let docxFile = ag.docx_file_name;
@@ -153,24 +155,19 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
             await refetchTenantAgreements();
           } catch {}
         }
-        Alert.alert(
+        confirmAction(
           'Agreement Synced',
-          `Word agreement (.docx) is synced for this tenant.\nFile: ${docxFile || 'agreement.docx'}`,
-          [
-            {
-              text: 'Open Workspace',
-              onPress: () =>
-                navigation.navigate('AgreementWorkspace', {
-                  tenantId: tenant!.id,
-                  tenantName: tenant!.name,
-                }),
-            },
-            { text: 'OK', style: 'cancel' },
-          ]
+          `Word agreement (.docx) is synced for this tenant.\nFile: ${docxFile || 'agreement.docx'}\n\nOpen Agreement Workspace now?`,
+          () =>
+            navigation.navigate('AgreementWorkspace', {
+              tenantId: tenant!.id,
+              tenantName: tenant!.name,
+            }),
+          'Open Workspace'
         );
       }
     } catch (e: any) {
-      Alert.alert('Fetch Error', parseApiError(e).message);
+      notifyAlert('Fetch Error', parseApiError(e).message, { type: 'error' });
     }
   };
 
@@ -185,7 +182,7 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
   const handleSaveRent = async () => {
     const rentNum = parseFloat(newRentAmount);
     if (isNaN(rentNum) || rentNum <= 0) {
-      Alert.alert('Invalid Amount', 'Please enter a valid monthly rent amount.');
+      notifyAlert('Invalid Amount', 'Please enter a valid monthly rent amount.', { type: 'warning' });
       return;
     }
     setIsUpdatingRent(true);
@@ -196,40 +193,35 @@ export const TenantDetail: React.FC<{ route: any; navigation: any }> = ({ route,
       await refetchTenancy();
       queryClient.invalidateQueries({ queryKey: ['tenancies'] });
       setIsEditRentModalOpen(false);
-      Alert.alert('Rent Updated', `Agreed monthly rent updated to ₹${rentNum.toLocaleString('en-IN')}`);
+      notifyAlert('Done Successfully', `Agreed monthly rent updated to ₹${rentNum.toLocaleString('en-IN')}`, { type: 'success' });
     } catch (err: any) {
-      Alert.alert('Update Failed', parseApiError(err).message);
+      notifyAlert('Update Failed', parseApiError(err).message, { type: 'error' });
     } finally {
       setIsUpdatingRent(false);
     }
   };
 
   const handleArchiveTenant = () => {
-    Alert.alert(
+    confirmAction(
       'Archive & Remove Tenant',
       `Are you sure you want to remove ${tenant?.name} from active PG records? All data, tenancies, documents, and payment history will be safely preserved in AWS cloud database.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Archive & Remove',
-          style: 'destructive',
-          onPress: async () => {
-            if (!tenant) return;
-            setIsDeletingTenant(true);
-            try {
-              await apiClient.delete(`/tenants/${tenant.id}`);
-              queryClient.invalidateQueries({ queryKey: ['tenants'] });
-              queryClient.invalidateQueries({ queryKey: ['properties'] });
-              Alert.alert('Tenant Archived', `${tenant.name} has been removed from active app view.`);
-              navigation.goBack();
-            } catch (err: any) {
-              Alert.alert('Archive Failed', parseApiError(err).message);
-            } finally {
-              setIsDeletingTenant(false);
-            }
-          },
-        },
-      ]
+      async () => {
+        if (!tenant) return;
+        setIsDeletingTenant(true);
+        try {
+          await apiClient.delete(`/tenants/${tenant.id}`);
+          queryClient.invalidateQueries({ queryKey: ['tenants'] });
+          queryClient.invalidateQueries({ queryKey: ['properties'] });
+          notifyAlert('Done Successfully', `${tenant.name} has been removed from active app view.`, { type: 'success' });
+          navigation.goBack();
+        } catch (err: any) {
+          notifyAlert('Archive Failed', parseApiError(err).message, { type: 'error' });
+        } finally {
+          setIsDeletingTenant(false);
+        }
+      },
+      'Archive & Remove',
+      true
     );
   };
 

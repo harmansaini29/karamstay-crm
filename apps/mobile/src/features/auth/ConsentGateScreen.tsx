@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -8,6 +8,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { color as semanticColor } from '../../theme/tokens';
 import { Button } from '../../components/Button';
 import { apiClient, parseApiError } from '../../api/client';
+import { notifyAlert } from '../../utils/dialogs';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -64,8 +65,9 @@ export const ConsentGateScreen: React.FC<{ navigation: any }> = ({ navigation })
       });
 
       setHasAcceptedConsent(true);
+      notifyAlert('Done Successfully', 'Privacy consent preferences saved.', { type: 'success' });
     } catch (err: any) {
-      Alert.alert('Consent Submission Failed', parseApiError(err).message || 'An error occurred.');
+      notifyAlert('Consent Submission Failed', parseApiError(err).message || 'Unable to save consent. Please try again.', { type: 'error' });
     }
   };
 

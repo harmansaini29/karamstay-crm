@@ -6,7 +6,7 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -35,15 +35,10 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [ownerNotes, setOwnerNotes] = useState('');
 
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // Fetch tenant details if editing
@@ -82,7 +77,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
       if (isEdit) {
         queryClient.invalidateQueries({ queryKey: ['tenant', id] });
       }
-      showToast(isEdit ? 'Tenant profile updated' : 'Tenant profile created', 'success');
+      showToast(isEdit ? 'Tenant profile updated.' : 'Tenant profile created.', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.goBack();
       }, 1000);
@@ -106,6 +101,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(Object.values(newErrors)[0] || 'Please fill all required tenant boxes.', 'warning', 'Unfilled / Invalid Details');
       return;
     }
 
@@ -142,8 +138,6 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
-      <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-      
       <View style={styles.header}>
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={colors.primary} />

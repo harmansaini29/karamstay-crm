@@ -11,9 +11,9 @@ import {
 } from 'react-native';
 import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Toast } from '../../components/States';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BiometricPromptCard } from '../../components/BiometricPromptCard';
@@ -86,13 +86,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     try {
       const result = await loginWithBiometrics();
       if (!result.success && !result.isCanceled) {
-        showToast(result.error || 'Biometric authentication failed', 'error');
+        showToast(result.error || 'Biometric authentication failed. Please try again.', 'error', 'Biometric Sign-In');
         if (result.isFallback) {
           handleFallbackToManual();
         }
       }
     } catch (err: any) {
-      showToast(err.message || 'Biometric login error', 'error');
+      showToast(err.message || 'Biometric login error. Please try again.', 'error', 'Biometric Sign-In');
     } finally {
       setIsBiometricLoading(false);
     }
@@ -127,25 +127,44 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   // Status
   const [isLoading, setIsLoading] = useState(false);
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const getAuthErrorTitle = (err: any) => {
+    switch (err?.code) {
+      case 'MAINTENANCE':
+        return 'App Under Maintenance';
+      case 'RATE_LIMITED':
+        return 'Wait For Some Time';
+      case 'UNAUTHORIZED':
+        return 'Wrong Credentials';
+      case 'CORS_OR_NETWORK_ERROR':
+      case 'NETWORK_ERROR':
+      case 'TIMEOUT_ERROR':
+        return 'Connection Issue';
+      case 'UNDER_CONSTRUCTION':
+        return 'Under Construction';
+      default:
+        return 'Unable to Sign In';
+    }
+  };
+
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   const handleTenantRequestOtp = async () => {
     const newErrors: { [key: string]: string } = {};
     const cleanPhone = phone.replace(/\D/g, '');
-    if (!cleanPhone) newErrors.phone = 'Phone number is required';
+    if (!cleanPhone) newErrors.phone = 'Phone number box cannot be empty';
     else if (cleanPhone.length < 8) newErrors.phone = 'Please enter a valid 10-digit mobile number';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(
+        newErrors.phone || 'Please fill in your registered mobile number to continue.',
+        'warning',
+        'Check Required Details'
+      );
       return;
     }
 
@@ -153,9 +172,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     setIsLoading(true);
     try {
       const devOtp = await requestOtp(phone.trim());
+      showToast('Verification code sent! Enter the 6-digit OTP to continue.', 'success', 'OTP Sent');
       navigation.navigate('Otp', { phone: phone.trim(), devOtp });
     } catch (err: any) {
-      showToast(err.message || 'Failed to request OTP. Please try again.', 'error');
+      showToast(
+        err?.message || 'Unable to send OTP right now. Please try again.',
+        'error',
+        getAuthErrorTitle(err)
+      );
     } finally {
       setIsLoading(false);
     }
@@ -163,13 +187,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   const handleStaffSubmit = async () => {
     const newErrors: { [key: string]: string } = {};
-    if (!email) newErrors.email = 'Work email is required';
-    else if (!/\S+@\S+\.\S+/.test(email)) newErrors.email = 'Invalid email address';
-    if (!password) newErrors.password = 'Password is required';
+    if (!email.trim()) newErrors.email = 'Work email box cannot be empty';
+    else if (!/\S+@\S+\.\S+/.test(email.trim())) newErrors.email = 'Please enter a valid email address';
+    if (!password) newErrors.password = 'Password box cannot be empty';
     else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(
+        'Please check and fill all required login boxes properly before continuing.',
+        'warning',
+        'Check Required Details'
+      );
       return;
     }
 
@@ -177,9 +206,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     setIsLoading(true);
     try {
       await login(email.trim(), password);
-      showToast('Login successful! Securing session...', 'success');
+      showToast('Signed in successfully! Securing your session...', 'success', 'Done Successfully');
     } catch (err: any) {
-      showToast(err.message || 'Staff login failed', 'error');
+      showToast(
+        err?.message || 'Unable to sign in right now. Please try again.',
+        'error',
+        getAuthErrorTitle(err)
+      );
     } finally {
       setIsLoading(false);
     }
@@ -202,13 +235,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Toast
-                message={toastMsg}
-                visible={toastVisible}
-                type={toastType}
-                onDismiss={() => setToastVisible(false)}
-              />
-
               {/* ── Brand Header with Animated Window Glowing Logo ──────────── */}
               <View style={styles.header}>
                 <BrandLogo

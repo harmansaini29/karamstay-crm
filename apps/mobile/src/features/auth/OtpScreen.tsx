@@ -11,12 +11,12 @@ import {
 } from 'react-native';
 import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Toast } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { BrandLogo } from '../../components/BrandLogo';
+import { showNotification, NoticeType } from '../../utils/notify';
 
 interface OtpScreenProps {
   route: any;
@@ -30,13 +30,16 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
   const [code, setCode] = useState(devOtp || '');
   const [isLoading, setIsLoading] = useState(false);
   const [cooldown, setCooldown] = useState(30);
-  const [toastMsg, setToastMsg] = useState(devOtp ? `Testing OTP: ${devOtp}` : '');
-  const [toastVisible, setToastVisible] = useState(!!devOtp);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [error, setError] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
   const inputRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    if (devOtp) {
+      showNotification(`Testing OTP: ${devOtp}`, 'info', 'OTP Ready');
+    }
+  }, [devOtp]);
 
   // Handle cooldown countdown
   useEffect(() => {
@@ -47,19 +50,21 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   const handleVerify = async () => {
     if (!code) {
-      setError('Verification code is required');
+      const msg = 'Please enter the 6-digit verification code.';
+      setError(msg);
+      showToast(msg, 'warning', 'Unfilled OTP Box');
       return;
     }
     if (code.length < 4) {
-      setError('Please enter the complete verification code');
+      const msg = 'Please enter the complete verification code.';
+      setError(msg);
+      showToast(msg, 'warning', 'Incomplete OTP');
       return;
     }
 
@@ -68,14 +73,18 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
     const submittedCode = code.trim();
     try {
       await verifyOtp(phone, submittedCode);
-      showToast('Verified! Securing your session...', 'success');
+      showToast('Verified! Securing your 30-day session...', 'success', 'Done Successfully');
     } catch (err: any) {
-      const errMsg = err.message || '';
-      if (errMsg.includes('lockout') || errMsg.includes('too many') || errMsg.includes('429')) {
-        showToast('Too many attempts. Account locked out for 5 minutes.', 'error');
-      } else {
-        showToast(errMsg || 'Verification failed. Please check the code.', 'error');
-      }
+      const errMsg = err?.message || 'Verification failed. Please check the code and try again.';
+      const title =
+        err?.code === 'MAINTENANCE'
+          ? 'App Under Maintenance'
+          : err?.code === 'RATE_LIMITED'
+          ? 'Wait For Some Time'
+          : err?.code === 'UNAUTHORIZED'
+          ? 'Wrong OTP Code'
+          : 'Verification Failed';
+      showToast(errMsg, 'error', title);
     } finally {
       setIsLoading(false);
     }
@@ -88,13 +97,14 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
       const newDevOtp = await requestOtp(phone);
       if (newDevOtp) {
         setCode(newDevOtp);
-        showToast(`Testing OTP: ${newDevOtp}`, 'success');
+        showToast(`Testing OTP: ${newDevOtp}`, 'success', 'New OTP Ready');
       } else {
-        showToast('New verification code sent', 'success');
+        showToast('New verification code sent to your WhatsApp.', 'success', 'OTP Sent');
       }
       setCooldown(30);
     } catch (err: any) {
-      showToast(err.message || 'Failed to resend OTP', 'error');
+      const title = err?.code === 'RATE_LIMITED' ? 'Wait For Some Time' : 'Unable to Resend OTP';
+      showToast(err?.message || 'Failed to resend OTP. Please try again later.', 'error', title);
     } finally {
       setIsLoading(false);
     }
@@ -138,13 +148,6 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Toast
-                message={toastMsg}
-                visible={toastVisible}
-                type={toastType}
-                onDismiss={() => setToastVisible(false)}
-              />
-
               {/* Back to Login Button */}
               <TouchableOpacity
                 style={styles.backButton}

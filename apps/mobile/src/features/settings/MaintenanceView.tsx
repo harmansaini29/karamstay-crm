@@ -7,9 +7,9 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  Alert,
 } from 'react-native';
 import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
+import { notifyAlert } from '../../utils/dialogs';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -102,10 +102,11 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenance-tickets'] });
       setSelectedTicket(null);
+      notifyAlert('Done Successfully', 'Maintenance ticket updated.', { type: 'success' });
       refetch();
     },
     onError: (err: any) => {
-      Alert.alert('Update Failed', parseApiError(err).message);
+      notifyAlert('Update Failed', parseApiError(err).message, { type: 'error' });
     },
   });
 
@@ -150,15 +151,15 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
 
   const handleCreateTicket = async () => {
     if (!selectedPropertyId) {
-      Alert.alert('Required', 'Please select a property.');
+      notifyAlert('Unfilled Details', 'Please select a property.', { type: 'warning' });
       return;
     }
     if (!selectedUnitId) {
-      Alert.alert('Required', 'Please select a unit.');
+      notifyAlert('Unfilled Details', 'Please select a unit.', { type: 'warning' });
       return;
     }
     if (!ticketDesc.trim()) {
-      Alert.alert('Required', 'Please enter a description of the issue.');
+      notifyAlert('Unfilled Details', 'Please enter a description of the issue.', { type: 'warning' });
       return;
     }
     setIsSubmittingTicket(true);
@@ -174,10 +175,10 @@ export const MaintenanceView: React.FC<{ navigation: any }> = ({ navigation }) =
       setIsCreateModalOpen(false);
       setTicketDesc('');
       setSelectedUnitId('');
-      Alert.alert('Ticket Raised', 'Maintenance ticket has been logged successfully.');
+      notifyAlert('Done Successfully', 'Maintenance ticket has been logged successfully.', { type: 'success' });
       refetch();
     } catch (err: any) {
-      Alert.alert('Failed to Raise Ticket', parseApiError(err).message);
+      notifyAlert('Failed to Raise Ticket', parseApiError(err).message, { type: 'error' });
     } finally {
       setIsSubmittingTicket(false);
     }

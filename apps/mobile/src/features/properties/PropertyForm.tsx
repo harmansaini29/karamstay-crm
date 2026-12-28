@@ -7,7 +7,7 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { MapPinPicker, MapPinResult } from '../../components/MapPinPicker';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,15 +42,10 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
   const [isLocating, setIsLocating] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
 
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // Fetch active bank accounts for linked settlement selection
@@ -184,7 +179,7 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
       if (isEdit) {
         await queryClient.refetchQueries({ queryKey: ['property', id] });
       }
-      showToast(isEdit ? 'Property updated successfully' : 'Property created successfully', 'success');
+      showToast(isEdit ? 'Property updated successfully.' : 'Property created successfully.', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.goBack();
       }, Platform.OS === 'android' ? 600 : 1000);
@@ -209,6 +204,7 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(Object.values(newErrors)[0] || 'Please fill all required property boxes.', 'warning', 'Unfilled / Invalid Details');
       return;
     }
 
@@ -252,8 +248,6 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <KeyboardSafeView>
         <ResponsiveContainer>
-        <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-
         {/* Full-screen interactive map picker modal */}
         <MapPinPicker
           visible={showMapPicker}

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './src/theme/ThemeProvider';
 import { AuthProvider } from './src/features/auth/AuthContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { GlobalToastHost } from './src/components/States';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
@@ -64,6 +65,7 @@ export default function App() {
         <ThemeProvider>
           <AuthProvider>
             <RootNavigator />
+            <GlobalToastHost />
             <StatusBar style="auto" />
           </AuthProvider>
         </ThemeProvider>

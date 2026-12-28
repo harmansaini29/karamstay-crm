@@ -17,11 +17,11 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   Platform,
   ScrollView,
 } from 'react-native';
 import { KeyboardSafeModal } from '../../components/KeyboardSafeContainer';
+import { confirmAction, notifyAlert } from '../../utils/dialogs';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
@@ -83,9 +83,9 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
       await qc.refetchQueries({ queryKey: ['staff'] });
       resetForm();
       setModalVisible(false);
-      Alert.alert('Staff Added', 'New staff member has been added and can now log in.');
+      notifyAlert('Done Successfully', 'New staff member has been added and can now log in.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Check Error', parseApiError(err).message, { type: 'error' }),
   });
 
   const toggleActiveMutation = useMutation({
@@ -93,8 +93,11 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
       const res = await apiClient.patch(`/staff/${id}`, { is_active });
       return res.data;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
-    onError: (err: any) => Alert.alert('Error', parseApiError(err).message),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['staff'] });
+      notifyAlert('Done Successfully', 'Staff access status updated.', { type: 'success' });
+    },
+    onError: (err: any) => notifyAlert('Check Error', parseApiError(err).message, { type: 'error' }),
   });
 
   const deleteMutation = useMutation({
@@ -104,8 +107,9 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
     },
     onSuccess: async () => {
       await qc.refetchQueries({ queryKey: ['staff'] });
+      notifyAlert('Done Successfully', 'Staff member removed from roster.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Check Error', parseApiError(err).message, { type: 'error' }),
   });
 
   // ── Helpers ────────────────────────────────────────────────────────────────
@@ -129,7 +133,10 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
   };
 
   const handleCreate = () => {
-    if (!validate()) return;
+    if (!validate()) {
+      notifyAlert('Unfilled Details', 'Please fill in all required staff details properly.', { type: 'warning' });
+      return;
+    }
     const cleanPhone = formPhone.trim().replace(/[\s\-\(\)]/g, '');
     createMutation.mutate({
       name: formName.trim(),
@@ -141,17 +148,12 @@ export const StaffManagementScreen: React.FC<{ navigation: any }> = ({ navigatio
   };
 
   const handleDelete = useCallback((member: StaffMember) => {
-    Alert.alert(
+    confirmAction(
       'Remove Staff Member',
       `Remove ${member.name} from the staff roster? They will lose access immediately.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => deleteMutation.mutate(member.id),
-        },
-      ]
+      () => deleteMutation.mutate(member.id),
+      'Remove',
+      true
     );
   }, []);
 

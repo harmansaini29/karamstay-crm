@@ -6,7 +6,7 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -38,15 +38,10 @@ export const CreateInvoice: React.FC<{ navigation: any }> = ({ navigation }) => 
   const [amount, setAmount] = useState('');
 
   // UI States
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // Query tenants (for display names) and tenancies (the real invoice target).
@@ -75,7 +70,7 @@ export const CreateInvoice: React.FC<{ navigation: any }> = ({ navigation }) => 
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
       
-      showToast('Invoice generated successfully!', 'success');
+      showToast('Invoice generated successfully!', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.goBack();
       }, 1200);
@@ -100,6 +95,7 @@ export const CreateInvoice: React.FC<{ navigation: any }> = ({ navigation }) => 
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(Object.values(newErrors)[0] || 'Please fill all required invoice boxes.', 'warning', 'Unfilled / Invalid Details');
       return;
     }
 
@@ -124,8 +120,6 @@ export const CreateInvoice: React.FC<{ navigation: any }> = ({ navigation }) => 
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <KeyboardSafeView>
         <ResponsiveContainer>
-      <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-      
       <View style={styles.header}>
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={colors.primary} />

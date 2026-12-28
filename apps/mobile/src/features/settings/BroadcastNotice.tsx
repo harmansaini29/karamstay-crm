@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +13,8 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
+import { notifyAlert } from '../../utils/dialogs';
+import { showNotification } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
@@ -34,15 +34,10 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
   const [message, setMessage] = useState('');
 
   // UI States
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+    showNotification(msg, type, type === 'error' ? 'Broadcast Error' : 'Done Successfully');
   };
 
   // Query properties
@@ -60,20 +55,19 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
       return res.data;
     },
     onSuccess: (data) => {
-      Alert.alert(
-        'Notice Broadcasted',
-        `Announcement sent successfully! Total recipients notified: ${data.recipients_notified}`,
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              setTitle('');
-              setMessage('');
-              setSelectedPropertyId('');
-              navigation.goBack();
-            },
+      notifyAlert(
+        'Done Successfully',
+        `Notice broadcast sent to ${data.recipients_notified} recipient(s).`,
+        {
+          type: 'success',
+          onOk: () => {
+            setTitle('');
+            setMessage('');
+            setSelectedPropertyId('');
+            navigation.goBack();
           },
-        ]
+          delayMs: 1200,
+        }
       );
     },
     onError: (err: any) => {
@@ -92,6 +86,7 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showNotification('Please fill all required notice fields before sending.', 'warning', 'Unfilled Details');
       return;
     }
 
@@ -119,8 +114,6 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <KeyboardSafeView>
         <ResponsiveContainer>
-        <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-        
         <View style={styles.header}>
           <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={handleBack}>
             <Ionicons name="arrow-back" size={20} color={colors.primary} />

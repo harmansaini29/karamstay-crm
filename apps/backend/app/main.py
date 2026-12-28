@@ -54,9 +54,22 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     install_rate_limiting(app)
 
+    cors_origins = [str(origin).rstrip("/") for origin in settings.backend_cors_origins]
+    if not is_prod:
+        local_dev_origins = [
+            "http://localhost:8081",
+            "http://127.0.0.1:8081",
+            "http://localhost:19006",
+            "http://127.0.0.1:19006",
+            "http://localhost:3000",
+        ]
+        for dev_origin in local_dev_origins:
+            if dev_origin not in cors_origins:
+                cors_origins.append(dev_origin)
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[str(origin).rstrip("/") for origin in settings.backend_cors_origins],
+        allow_origins=cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

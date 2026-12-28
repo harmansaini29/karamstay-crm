@@ -32,6 +32,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { LoadingSkeleton } from '../../components/States';
+import { notifyAlert } from '../../utils/dialogs';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -227,9 +228,9 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agreements', 'tenant', tenantId] });
-      Alert.alert('Success', 'Rental agreement initialized. Tenant can now fill and sign their contract.');
+      notifyAlert('Done Successfully', 'Rental agreement initialized. Tenant can now fill and sign their contract.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Initialization Failed', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Initialization Failed', parseApiError(err).message, { type: 'error' }),
   });
 
   const compileMutation = useMutation({
@@ -239,9 +240,9 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agreements', 'tenant', tenantId] });
-      Alert.alert('Success', 'Agreement document compiled and ready for download.');
+      notifyAlert('Done Successfully', 'Agreement document compiled and ready for download.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Check Error', parseApiError(err).message, { type: 'error' }),
   });
 
   const uploadMutation = useMutation({
@@ -261,9 +262,9 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['agreement-uploads', agreement?.id] });
       qc.invalidateQueries({ queryKey: ['agreements', 'tenant', tenantId] });
-      Alert.alert('Success', 'Offline verification document uploaded successfully.');
+      notifyAlert('Done Successfully', 'Offline verification document uploaded successfully.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Upload Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Upload Error', parseApiError(err).message, { type: 'error' }),
   });
 
   const updateUploadStatusMutation = useMutation({
@@ -278,8 +279,9 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
       qc.invalidateQueries({ queryKey: ['agreement-uploads', agreement?.id] });
       qc.invalidateQueries({ queryKey: ['agreements', 'tenant', tenantId] });
       setStatusModalUpload(null);
+      notifyAlert('Done Successfully', 'Document status updated.', { type: 'success' });
     },
-    onError: (err: any) => Alert.alert('Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Check Error', parseApiError(err).message, { type: 'error' }),
   });
 
   const approveMutation = useMutation({
@@ -292,12 +294,13 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
       qc.invalidateQueries({ queryKey: ['agreement-uploads', agreement?.id] });
       qc.invalidateQueries({ queryKey: ['documents'] });
       qc.invalidateQueries({ queryKey: ['my-documents'] });
-      Alert.alert(
-        'Agreement Approved & Archived',
-        `All files (Word agreement, PDF, tenant photo, Aadhaar, signature, offline docs) have been packaged and archived into AWS S3:\n\n${data?.s3_folder_path || ''}`
+      notifyAlert(
+        'Done Successfully',
+        `Agreement approved & archived to AWS S3: ${data?.s3_folder_path || ''}`,
+        { type: 'success' }
       );
     },
-    onError: (err: any) => Alert.alert('Approval Error', parseApiError(err).message),
+    onError: (err: any) => notifyAlert('Approval Error', parseApiError(err).message, { type: 'error' }),
   });
 
   // ── Handlers ───────────────────────────────────────────────────────────────
@@ -349,9 +352,9 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
 
       qc.invalidateQueries({ queryKey: ['agreements', 'tenant', tenantId] });
       qc.invalidateQueries({ queryKey: ['agreement-uploads', agreement.id] });
-      Alert.alert('Agreement Updated', `Word agreement replaced with "${fileName}". Synced across mobile app & web portal.`);
+      notifyAlert('Done Successfully', `Word agreement replaced with "${fileName}". Synced across mobile app & web portal.`, { type: 'success' });
     } catch (err: any) {
-      Alert.alert('Replace Failed', parseApiError(err).message || 'Unable to update Word agreement');
+      notifyAlert('Replace Failed', parseApiError(err).message || 'Unable to update Word agreement', { type: 'error' });
     } finally {
       setIsReplacingDocx(false);
     }
@@ -727,7 +730,7 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
                       `${apiClient.defaults.baseURL || ''}/agreements/${agreement.id}/file?doc_type=docx`;
                     if (resolved) await WebBrowser.openBrowserAsync(resolved);
                   } catch (e: any) {
-                    Alert.alert('Download Error', parseApiError(e).message);
+                    notifyAlert('Download Error', parseApiError(e).message, { type: 'error' });
                   }
                 }}
               />
@@ -746,7 +749,7 @@ export const AgreementWorkspace: React.FC<{ route: any; navigation: any }> = ({
                       `${apiClient.defaults.baseURL || ''}/agreements/${agreement.id}/file?doc_type=pdf`;
                     if (resolved) await WebBrowser.openBrowserAsync(resolved);
                   } catch (e: any) {
-                    Alert.alert('Download Error', parseApiError(e).message);
+                    notifyAlert('Download Error', parseApiError(e).message, { type: 'error' });
                   }
                 }}
               />

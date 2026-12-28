@@ -7,7 +7,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { color as semanticColor } from '../../theme/tokens';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
+import { showNotification, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -59,15 +59,10 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
   // Agreement template selection: A=Standard, B=Enhanced, C=Short-Stay
   const [agreementTemplateId, setAgreementTemplateId] = useState<'A' | 'B' | 'C'>('A');
 
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // --- Queries ---
@@ -219,7 +214,7 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
         // Non-fatal: agreement creation failure does not block check-in
       }
 
-      showToast('Checked in successfully! Tenancy initialized.', 'success');
+      showToast('Checked in successfully! Tenancy & agreement initialized.', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.goBack();
       }, 1200);
@@ -262,6 +257,8 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      const firstErr = Object.values(newErrors)[0];
+      showNotification(firstErr || 'Please check and fill all required check-in fields.', 'warning', 'Unfilled / Invalid Details');
       return;
     }
 
@@ -308,8 +305,6 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <KeyboardSafeView>
         <ResponsiveContainer>
-      <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-
       <View style={styles.header}>
         <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={20} color={colors.primary} />

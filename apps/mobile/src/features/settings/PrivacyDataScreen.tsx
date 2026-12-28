@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -16,7 +15,7 @@ import { Button } from '../../components/Button';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
-import { confirmAction } from '../../utils/dialogs';
+import { confirmAction, notifyAlert } from '../../utils/dialogs';
 
 export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { colors, font, space, radius } = useTheme();
@@ -38,12 +37,13 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
     setRequestingExport(true);
     try {
       await apiClient.post('/users/me/data-export-request');
-      Alert.alert(
-        'Request Submitted',
-        'Your request for a copy of your personal data has been submitted. The owner/manager will compile and deliver it to your registered contact.'
+      notifyAlert(
+        'Done Successfully',
+        'Your request for a copy of your personal data has been submitted. The owner/manager will deliver it to your registered contact.',
+        { type: 'success' }
       );
     } catch (err: any) {
-      Alert.alert('Request Failed', parseApiError(err).message || 'Unable to submit request.');
+      notifyAlert('Request Failed', parseApiError(err).message || 'Unable to submit request.', { type: 'error' });
     } finally {
       setRequestingExport(false);
     }
@@ -57,12 +57,13 @@ export const PrivacyDataScreen: React.FC<{ navigation: any }> = ({ navigation })
         setRequestingDeletion(true);
         try {
           await apiClient.post('/users/me/deletion-request');
-          Alert.alert(
-            'Deletion Request Logged',
-            'Your deletion request has been submitted for review. An administrator will verify ledger balances and active contract states before processing.'
+          notifyAlert(
+            'Done Successfully',
+            'Your deletion request has been submitted for review.',
+            { type: 'success' }
           );
         } catch (err: any) {
-          Alert.alert('Request Failed', parseApiError(err).message || 'Unable to submit request.');
+          notifyAlert('Request Failed', parseApiError(err).message || 'Unable to submit request.', { type: 'error' });
         } finally {
           setRequestingDeletion(false);
         }

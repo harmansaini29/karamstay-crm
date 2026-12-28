@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,13 @@ import {
   Dimensions,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { color as semanticColor } from '../theme/tokens';
 import { Button } from './Button';
 import { Card } from './Card';
 import { Ionicons } from '@expo/vector-icons';
+import { NoticePayload, NoticeType, subscribeNotifications } from '../utils/notify';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -207,7 +209,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 interface ToastProps {
   message: string;
   visible: boolean;
-  type?: 'success' | 'error' | 'info';
+  type?: NoticeType;
+  title?: string;
+  duration?: number;
   onDismiss: () => void;
 }
 
@@ -215,34 +219,39 @@ export const Toast: React.FC<ToastProps> = ({
   message,
   visible,
   type = 'success',
+  title,
+  duration,
   onDismiss,
 }) => {
   const { colors, space, radius, shadows, isDark } = useTheme();
-  const slideAnim = useRef(new Animated.Value(-100)).current;
+  const insets = useSafeAreaInsets();
+  const slideAnim = useRef(new Animated.Value(-140)).current;
 
   useEffect(() => {
     if (visible) {
+      const topTarget = Math.max(insets.top + 8, Platform.OS === 'web' ? 18 : 16);
       Animated.spring(slideAnim, {
-        toValue: 20,
+        toValue: topTarget,
         useNativeDriver: Platform.OS !== 'web',
-        tension: 50,
-        friction: 8,
+        tension: 55,
+        friction: 9,
       }).start();
 
+      const autoHideMs = duration ?? (type === 'error' || type === 'warning' ? 4500 : 3200);
       const timer = setTimeout(() => {
         hideToast();
-      }, 3500);
+      }, autoHideMs);
 
       return () => clearTimeout(timer);
     } else {
-      slideAnim.setValue(-100);
+      slideAnim.setValue(-140);
     }
-  }, [visible]);
+  }, [visible, message, type, title, duration, insets.top]);
 
   const hideToast = () => {
     Animated.timing(slideAnim, {
-      toValue: -100,
-      duration: 250,
+      toValue: -140,
+      duration: 220,
       useNativeDriver: Platform.OS !== 'web',
     }).start(() => {
       onDismiss();
@@ -251,25 +260,42 @@ export const Toast: React.FC<ToastProps> = ({
 
   if (!visible) return null;
 
-  let bg = colors.surface;
-  let border = colors.border;
+  let bg: string = colors.surface;
+  let border: string = colors.border;
   let icon = 'checkmark-circle';
   let iconColor: string = semanticColor.success.solid;
+  let accentBg: string = isDark ? '#12291E' : '#F2FBF6';
 
   if (type === 'error') {
     icon = 'close-circle';
     iconColor = semanticColor.error.solid;
+    border = isDark ? '#6E2630' : '#F5C2C7';
+    accentBg = isDark ? '#2B1418' : '#FFF5F6';
+  } else if (type === 'warning') {
+    icon = 'warning';
+    iconColor = semanticColor.warning.solid;
+    border = isDark ? '#6B4F12' : '#FFE099';
+    accentBg = isDark ? '#2A210D' : '#FFFBEB';
   } else if (type === 'info') {
     icon = 'information-circle';
     iconColor = semanticColor.info.solid;
+    border = isDark ? '#1E466E' : '#B6D9FB';
+    accentBg = isDark ? '#102133' : '#F2F8FF';
+  } else {
+    border = isDark ? '#1F5E3B' : '#BCE8CE';
   }
+
+  bg = accentBg || colors.surface;
 
   const activeShadow = isDark
     ? Platform.select({
-        web: { boxShadow: '0 4px 12px rgba(0, 0, 0, 0.45)' },
-        default: { ...shadows.lg, shadowColor: '#000000', shadowOpacity: 0.3 },
+        web: { boxShadow: '0 8px 24px rgba(0, 0, 0, 0.55)' },
+        default: { ...shadows.lg, shadowColor: '#000000', shadowOpacity: 0.35 },
       })
-    : shadows.lg;
+    : Platform.select({
+        web: { boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)' },
+        default: shadows.lg,
+      });
 
   return (
     <Animated.View
@@ -278,20 +304,85 @@ export const Toast: React.FC<ToastProps> = ({
         {
           backgroundColor: bg,
           borderColor: border,
+          borderLeftWidth: 4,
+          borderLeftColor: iconColor,
           borderRadius: radius.md,
-          paddingHorizontal: space.lg,
+          paddingHorizontal: space.md,
           paddingVertical: space.md,
           transform: [{ translateY: slideAnim }],
+          pointerEvents: 'auto',
           ...activeShadow,
         },
       ]}
     >
-      <Ionicons name={icon as any} size={22} color={iconColor} style={{ marginRight: space.sm }} />
-      <Text style={{ color: colors.text, fontWeight: '600', flex: 1, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>{message}</Text>
-      <TouchableOpacity onPress={hideToast} style={{ padding: 4 }}>
+      <Ionicons name={icon as any} size={22} color={iconColor} style={{ marginRight: space.sm, marginTop: 1 }} />
+      <View style={{ flex: 1 }}>
+        {!!title && (
+          <Text
+            style={{
+              color: colors.text,
+              fontWeight: '700',
+              fontSize: 13.5,
+              fontFamily: 'Inter_700Bold',
+              marginBottom: 2,
+            }}
+          >
+            {title}
+          </Text>
+        )}
+        <Text
+          style={{
+            color: title ? colors.textMuted : colors.text,
+            fontWeight: title ? '500' : '600',
+            fontSize: 13.5,
+            lineHeight: 19,
+            fontFamily: title ? 'Inter_400Regular' : 'Inter_600SemiBold',
+          }}
+        >
+          {message}
+        </Text>
+      </View>
+      <TouchableOpacity
+        onPress={hideToast}
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        style={{ padding: 4, marginLeft: space.xs }}
+      >
         <Ionicons name="close-outline" size={18} color={colors.textMuted} />
       </TouchableOpacity>
     </Animated.View>
+  );
+};
+
+export const GlobalToastHost: React.FC = () => {
+  const [notice, setNotice] = useState<NoticePayload | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    return subscribeNotifications((payload) => {
+      setNotice(payload);
+      setVisible(true);
+    });
+  }, []);
+
+  if (!notice) return null;
+
+  return (
+    <View
+      style={[
+        styles.globalHostOverlay,
+        { pointerEvents: 'box-none' },
+      ]}
+    >
+      <Toast
+        key={notice.id}
+        visible={visible}
+        message={notice.message}
+        title={notice.title}
+        type={notice.type}
+        duration={notice.duration}
+        onDismiss={() => setVisible(false)}
+      />
+    </View>
   );
 };
 
@@ -319,14 +410,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 16,
   },
+  globalHostOverlay: {
+    position: Platform.OS === 'web' ? ('fixed' as any) : 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 99999,
+    elevation: 24,
+    alignItems: 'center',
+  },
   toastContainer: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 16,
+    right: 16,
+    maxWidth: 520,
+    alignSelf: 'center',
     borderWidth: 1,
     flexDirection: 'row',
-    alignItems: 'center',
-    zIndex: 9999,
+    alignItems: 'flex-start',
+    zIndex: 99999,
+    elevation: 24,
   },
 });
 
