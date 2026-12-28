@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.features.auth.models import OtpCode, RefreshToken, Role, User
@@ -114,6 +114,16 @@ class AuthRepository:
         otp = OtpCode(phone=phone, code_hash=code_hash, expires_at=expires_at, created_at=created_at)
         self.db.add(otp)
         return otp
+
+    def count_otp_requests_since(self, phones: list[str], since: datetime) -> int:
+        clean_phones = list({p for p in phones if p})
+        if not clean_phones:
+            return 0
+        stmt = select(func.count(func.distinct(OtpCode.created_at))).where(
+            OtpCode.phone.in_(clean_phones),
+            OtpCode.created_at >= since,
+        )
+        return int(self.db.scalar(stmt) or 0)
 
     def get_latest_active_otp(self, phone: str, now: datetime) -> OtpCode | None:
         statement = (

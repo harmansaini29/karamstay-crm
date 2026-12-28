@@ -1,4 +1,6 @@
+import calendar
 import re
+from datetime import date
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -23,6 +25,25 @@ from app.features.tenants.schemas import (
     TenantCreate,
     TenantUpdate,
 )
+
+
+def calculate_first_month_rent(
+    monthly_rent: Decimal,
+    start_date: date,
+    prorate: bool,
+) -> tuple[Decimal, int, int]:
+    """Return (current_month_rent, billable_days, days_in_month).
+
+    When prorate is True and check-in day > 1, days prior to check-in (start_date.day)
+    are deducted from the month's total days (e.g. day 10 in a 30-day month -> 20 days).
+    Full monthly_rent still applies from next month onwards.
+    """
+    days_in_month = calendar.monthrange(start_date.year, start_date.month)[1]
+    if not prorate or start_date.day <= 1:
+        return monthly_rent, days_in_month, days_in_month
+    billable_days = max(0, days_in_month - start_date.day)
+    prorated = (monthly_rent * Decimal(billable_days) / Decimal(days_in_month)).quantize(Decimal("0.01"))
+    return prorated, billable_days, days_in_month
 
 
 class TenantService:
@@ -210,6 +231,12 @@ class TenantService:
                 detail="Unit already has an active tenancy",
             )
 
+        current_month_rent, billable_days, days_in_month = calculate_first_month_rent(
+            payload.monthly_rent,
+            payload.start_date,
+            payload.prorate_first_month,
+        )
+
         tenancy = Tenancy(
             tenant_id=tenant.id,
             unit_id=unit.id,
@@ -217,6 +244,9 @@ class TenantService:
             monthly_rent=payload.monthly_rent,
             security_deposit=payload.security_deposit,
             paperwork_fee=payload.paperwork_fee,
+            token_amount=payload.token_amount,
+            prorate_first_month=payload.prorate_first_month,
+            first_month_rent=current_month_rent,
             billing_day=payload.billing_day,
             bed_ids=payload.bed_ids,
             status="active",
@@ -234,6 +264,15 @@ class TenantService:
         for bed in beds:
             bed.status = "occupied"
             bed.updated_by_id = current_user.id
+
+        gross_initial_due = current_month_rent + payload.security_deposit + payload.paperwork_fee
+        net_initial_due = max(Decimal("0.00"), gross_initial_due - payload.token_amount)
+        is_prorated = payload.prorate_first_month and payload.start_date.day > 1 and billable_days < days_in_month
+        rent_desc = (
+            f"Prorated current month rent ({billable_days}/{days_in_month} days) on check-in"
+            if is_prorated
+            else "First month rent due on check-in"
+        )
 
         if payload.installment_count <= 1:
             self.repository.add_ledger_entry(
@@ -253,9 +292,9 @@ class TenantService:
                     tenancy_id=tenancy.id,
                     entry_type="rent",
                     direction="debit",
-                    amount=payload.monthly_rent,
+                    amount=current_month_rent,
                     occurred_on=payload.start_date,
-                    description="First month rent due on check-in",
+                    description=rent_desc,
                     created_by_id=current_user.id,
                     updated_by_id=current_user.id,
                 ),
@@ -273,10 +312,23 @@ class TenantService:
                         updated_by_id=current_user.id,
                     ),
                 )
+            if payload.token_amount > Decimal("0.00"):
+                self.repository.add_ledger_entry(
+                    LedgerEntry(
+                        tenancy_id=tenancy.id,
+                        entry_type="token_adjustment",
+                        direction="credit",
+                        amount=payload.token_amount,
+                        occurred_on=payload.start_date,
+                        description="Booking token amount deducted from initial booking dues",
+                        created_by_id=current_user.id,
+                        updated_by_id=current_user.id,
+                    ),
+                )
         else:
-            # Booking-time dues only (deposit + first month + paperwork_fee) split across installments;
-            # recurring monthly rent afterward is unaffected and still billed per period.
-            total_due = payload.security_deposit + payload.monthly_rent + payload.paperwork_fee
+            # Booking-time dues (deposit + current month rent + paperwork_fee - token_amount)
+            # split across installments; recurring monthly rent from next month uses tenancy.monthly_rent.
+            total_due = net_initial_due
             n = payload.installment_count
             base_amount = (total_due / n).quantize(Decimal("0.01"))
             allocated = Decimal("0.00")
@@ -307,11 +359,10 @@ class TenantService:
             )
         )
         if existing_invoice is None:
-            initial_due = payload.monthly_rent + payload.security_deposit + payload.paperwork_fee
             initial_invoice_amount = (
-                (initial_due / payload.installment_count).quantize(Decimal("0.01"))
+                (net_initial_due / payload.installment_count).quantize(Decimal("0.01"))
                 if payload.installment_count > 1
-                else initial_due
+                else net_initial_due
             )
             if initial_invoice_amount > Decimal("0.00"):
                 initial_invoice = Invoice(
@@ -510,6 +561,9 @@ class TenantService:
             "monthly_rent": tenancy.monthly_rent,
             "security_deposit": tenancy.security_deposit,
             "paperwork_fee": tenancy.paperwork_fee,
+            "token_amount": tenancy.token_amount,
+            "prorate_first_month": tenancy.prorate_first_month,
+            "first_month_rent": tenancy.first_month_rent,
             "billing_day": tenancy.billing_day,
             "status": tenancy.status,
             "bed_ids": tenancy.bed_ids,

@@ -169,3 +169,151 @@ def test_replace_docx_agreement_endpoint(client, db_session):
     assert data["docx_file_name"] == "reissued_agreement_11month.docx"
     assert data["docx_generated_at"] is not None
     assert data["tracker_stage"] >= 2
+
+
+def test_replace_and_delete_agreement_docx_and_pdf(client, db_session):
+    owner = create_user(db_session, role_name="owner", email="owner_ag_crud@test.com")
+    prop = Property(owner_id=owner.id, name="Doc CRUD PG", address="Mumbai", property_type="PG")
+    db_session.add(prop)
+    db_session.flush()
+
+    unit = Unit(property_id=prop.id, unit_no="U9", unit_type="room", rent=10000, deposit=10000)
+    db_session.add(unit)
+    db_session.flush()
+
+    tenant = Tenant(name="Neha Patil", phone="+919999999902")
+    db_session.add(tenant)
+    db_session.flush()
+
+    tenancy = Tenancy(
+        tenant_id=tenant.id,
+        unit_id=unit.id,
+        start_date=utc_now().date(),
+        monthly_rent=Decimal("10000.00"),
+        security_deposit=Decimal("10000.00"),
+    )
+    db_session.add(tenancy)
+    db_session.flush()
+
+    agreement = Agreement(
+        tenancy_id=tenancy.id,
+        tenant_id=tenant.id,
+        template_id="A",
+        template_name="Standard Agreement",
+        status="docx_generated",
+        tracker_stage=2,
+    )
+    db_session.add(agreement)
+    db_session.commit()
+
+    headers = auth_headers(client, email=owner.email)
+    docx_b64 = base64.b64encode(b"PK\x03\x04word_bytes").decode("utf-8")
+    pdf_b64 = base64.b64encode(b"%PDF-1.4\nmain_pdf_bytes").decode("utf-8")
+
+    # Upload/replace both docx & pdf
+    r_docx = client.post(
+        f"/api/v1/agreements/{agreement.id}/replace-docx",
+        json={"file_name": "custom.docx", "file_base64": docx_b64},
+        headers=headers,
+    )
+    assert r_docx.status_code == 200
+    assert r_docx.json()["docx_download_url"]
+
+    r_pdf = client.post(
+        f"/api/v1/agreements/{agreement.id}/replace-pdf",
+        json={"file_name": "main.pdf", "file_base64": pdf_b64},
+        headers=headers,
+    )
+    assert r_pdf.status_code == 200
+    assert r_pdf.json()["pdf_download_url"]
+
+    # Download both
+    assert client.get(f"/api/v1/agreements/{agreement.id}/file?doc_type=docx", headers=headers).status_code == 200
+    assert client.get(f"/api/v1/agreements/{agreement.id}/file?doc_type=pdf", headers=headers).status_code == 200
+
+    # Delete docx -> docx gone, pdf still available
+    del_docx = client.delete(f"/api/v1/agreements/{agreement.id}/file?doc_type=docx", headers=headers)
+    assert del_docx.status_code == 200
+    assert del_docx.json()["docx_file_name"] is None
+    assert del_docx.json()["docx_download_url"] is None
+    assert del_docx.json()["pdf_download_url"] is not None
+    assert client.get(f"/api/v1/agreements/{agreement.id}/file?doc_type=docx", headers=headers).status_code == 404
+
+    # Delete pdf -> pdf gone too
+    del_pdf = client.delete(f"/api/v1/agreements/{agreement.id}/file?doc_type=pdf", headers=headers)
+    assert del_pdf.status_code == 200
+    assert del_pdf.json()["pdf_download_url"] is None
+    assert client.get(f"/api/v1/agreements/{agreement.id}/file?doc_type=pdf", headers=headers).status_code == 404
+
+
+def test_check_in_proration_toggle_and_token_deduction(client, db_session):
+    owner = create_user(db_session, role_name="owner", email="owner_prorate@test.com")
+    staff = create_user(db_session, role_name="staff", email="staff_prorate@test.com")
+    prop = Property(owner_id=owner.id, name="Prorate PG", address="Powai", property_type="PG")
+    db_session.add(prop)
+    db_session.flush()
+
+    u1 = Unit(property_id=prop.id, unit_no="P1", unit_type="private", rent=9000, deposit=10000, status="vacant")
+    u2 = Unit(property_id=prop.id, unit_no="P2", unit_type="private", rent=9000, deposit=10000, status="vacant")
+    db_session.add_all([u1, u2])
+    db_session.flush()
+
+    t1 = Tenant(name="Tenant Prorated", phone="+919876500001")
+    t2 = Tenant(name="Tenant FullMonth", phone="+919876500002")
+    db_session.add_all([t1, t2])
+    db_session.commit()
+
+    staff_headers = auth_headers(client, email=staff.email)
+
+    # Toggle ON on Nov 10 (30-day month): 30 - 10 = 20 days -> 9000 * 20/30 = 6000;
+    # plus 10000 deposit + 500 paperwork - 2000 token = 14500 initial invoice; monthly_rent remains 9000.
+    r1 = client.post(
+        "/api/v1/tenancies",
+        json={
+            "tenant_id": t1.id,
+            "unit_id": u1.id,
+            "start_date": "2026-11-10",
+            "monthly_rent": 9000.0,
+            "security_deposit": 10000.0,
+            "paperwork_fee": 500.0,
+            "token_amount": 2000.0,
+            "prorate_first_month": True,
+            "billing_day": 1,
+            "installment_count": 1,
+        },
+        headers=staff_headers,
+    )
+    assert r1.status_code == 201, r1.text
+    d1 = r1.json()
+    assert float(d1["monthly_rent"]) == 9000.0
+    assert float(d1["first_month_rent"]) == 6000.0
+    assert float(d1["token_amount"]) == 2000.0
+    assert d1["prorate_first_month"] is True
+
+    inv1 = db_session.query(Invoice).filter(Invoice.tenancy_id == d1["id"]).one()
+    assert float(inv1.amount) == 14500.0
+
+    # Toggle OFF on Nov 10: full 9000 rent + 10000 deposit - 1500 token = 17500 initial invoice
+    r2 = client.post(
+        "/api/v1/tenancies",
+        json={
+            "tenant_id": t2.id,
+            "unit_id": u2.id,
+            "start_date": "2026-11-10",
+            "monthly_rent": 9000.0,
+            "security_deposit": 10000.0,
+            "paperwork_fee": 0.0,
+            "token_amount": 1500.0,
+            "prorate_first_month": False,
+            "billing_day": 1,
+            "installment_count": 1,
+        },
+        headers=staff_headers,
+    )
+    assert r2.status_code == 201, r2.text
+    d2 = r2.json()
+    assert float(d2["monthly_rent"]) == 9000.0
+    assert float(d2["first_month_rent"]) == 9000.0
+
+    inv2 = db_session.query(Invoice).filter(Invoice.tenancy_id == d2["id"]).one()
+    assert float(inv2.amount) == 17500.0

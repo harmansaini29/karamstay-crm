@@ -14,6 +14,7 @@ import {
   promptBiometricAuth,
   BIOMETRIC_STORAGE_KEY_ENABLED,
   BIOMETRIC_STORAGE_KEY_SESSION,
+  BIOMETRIC_SESSION_DURATION_MS,
   BiometricSessionData,
 } from '../../utils/biometrics';
 
@@ -283,7 +284,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (sessionResult.isExpired) {
           return {
             success: false,
-            error: 'Your 7-day biometric authorization has expired. Please sign in with password or OTP to renew.',
+            error: 'Your 30-day biometric / phone PIN session has expired. Please sign in with password or OTP to renew.',
           };
         }
         return {
@@ -381,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch (_devErr) {}
 
-      // Preserve active tokens in storage & update biometric session while retaining 7-day validity
+      // Preserve active tokens in storage & renew 30-day validity window when tokens rotate
       await storage.setItem('access_token', activeAccessToken);
       await storage.setItem('refresh_token', activeRefreshToken);
 
@@ -390,7 +391,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accessToken: activeAccessToken,
         refreshToken: activeRefreshToken,
         enrolledAt,
-        expiresAt,
+        expiresAt:
+          activeRefreshToken !== refreshToken
+            ? Date.now() + BIOMETRIC_SESSION_DURATION_MS
+            : expiresAt,
       };
       await storage.setItem(BIOMETRIC_STORAGE_KEY_SESSION, JSON.stringify(updatedSession));
 

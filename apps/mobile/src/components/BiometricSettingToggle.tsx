@@ -98,9 +98,9 @@ export const BiometricSettingToggle: React.FC<BiometricSettingToggleProps> = ({
 
     try {
       if (targetValue) {
-        // Prompt biometrics immediately to confirm identity before enabling
+        // Prompt biometrics or phone PIN immediately to confirm identity before enabling
         const auth = await promptBiometricAuth(
-          `Authenticate with ${supportStatus.biometricLabel} to enable 7-day quick login`
+          `Authenticate with ${supportStatus.biometricLabel} to enable 30-day quick login`
         );
 
         if (!auth.success) {
@@ -139,13 +139,13 @@ export const BiometricSettingToggle: React.FC<BiometricSettingToggleProps> = ({
         });
 
         setIsEnabled(true);
-        setRemainingDays(7);
+        setRemainingDays(30);
         triggerHaptic('success');
         onStatusChange?.(true);
 
         Alert.alert(
-          'Biometrics Enabled',
-          `${supportStatus.biometricLabel} login is now active for a 7-day period. You can quickly log in using your biometrics.`
+          'Quick Unlock Enabled',
+          `${supportStatus.biometricLabel} login is now active for a 30-day period. You can quickly log in using your biometric or phone PIN.`
         );
       } else {
         // Disable biometrics and clear stored session
@@ -238,8 +238,8 @@ export const BiometricSettingToggle: React.FC<BiometricSettingToggleProps> = ({
             {isHardwareUnavailable
               ? supportStatus.biometricLabel
               : isEnabled
-              ? `7-day quick access enabled using ${supportStatus.biometricLabel}`
-              : `Enable fast 7-day sign-in using ${supportStatus.biometricLabel}`}
+              ? `30-day quick access enabled using ${supportStatus.biometricLabel}`
+              : `Enable fast 30-day sign-in using ${supportStatus.biometricLabel}`}
           </Text>
         </View>
 

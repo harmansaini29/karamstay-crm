@@ -98,3 +98,9 @@ class AgreementReplaceDocxRequest(BaseModel):
     file_base64: str | None = None
     file_key: str | None = None
 
+
+class AgreementReplacePdfRequest(BaseModel):
+    file_name: str | None = None
+    file_base64: str | None = None
+    file_key: str | None = None
+

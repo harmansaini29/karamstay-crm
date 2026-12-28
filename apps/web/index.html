@@ -705,7 +705,7 @@
         <div class="toolbar">
           <div>
             <h3 style="font-size: 1.15rem; font-weight: 800;">Tenancy Agreements & 11-Month Renewal Countdown</h3>
-            <p style="font-size: 0.82rem; color: var(--slate-500);">Download compiled Word (.docx) templates, modify terms, and upload replacements that sync directly with tenant mobile apps.</p>
+            <p style="font-size: 0.82rem; color: var(--slate-500);">Download, replace, or delete Word (.docx) and Main Agreement PDF (.pdf) files per tenant — synced directly with tenant apps & AWS S3.</p>
           </div>
           <button class="btn btn-outline btn-sm" onclick="refreshDashboardData()">🔄 Sync Agreements</button>
         </div>
@@ -714,12 +714,11 @@
           <table>
             <thead>
               <tr>
-                <th>Tenant & Unit</th>
+                <th>Tenant & Template</th>
                 <th>Start Date</th>
-                <th>11-Month Expiry</th>
-                <th>Countdown</th>
-                <th>Agreement Status</th>
-                <th style="text-align: right;">Actions</th>
+                <th>Stage & Status</th>
+                <th>Word File (.docx)</th>
+                <th>Main Agreement PDF (.pdf)</th>
               </tr>
             </thead>
             <tbody id="agreementsTableBody">
@@ -815,23 +814,23 @@
     </div>
   </div>
 
-  <!-- Word Reissue Upload Modal -->
+  <!-- Word / PDF Agreement Upload & Replace Modal -->
   <div class="modal-backdrop" id="uploadModal">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 style="font-size: 1.15rem; font-weight: 800;">📄 Reissue Word Agreement (.docx)</h3>
+        <h3 style="font-size: 1.15rem; font-weight: 800;" id="uploadModalTitle">📄 Upload / Replace Agreement File</h3>
         <button class="close-btn" onclick="closeUploadModal()">&times;</button>
       </div>
-      <p style="font-size: 0.82rem; color: var(--slate-500); margin-bottom: 1.25rem;">Upload revised Word file (.docx). It will immediately overwrite the active agreement and sync with the tenant's app.</p>
-      <input type="file" id="docxFileInput" accept=".docx" style="display: none;" onchange="handleFileSelected(event)">
-      <div style="border: 2px dashed var(--slate-300); border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; background: var(--slate-50);" onclick="document.getElementById('docxFileInput').click()">
-        <div style="font-size: 2rem; margin-bottom: 0.5rem;">📄</div>
-        <div style="font-weight: 700; font-size: 0.9rem;" id="uploadDropText">Click or Drag & Drop .docx File Here</div>
-        <div style="font-size: 0.75rem; color: var(--slate-500); margin-top: 0.25rem;">Standard Microsoft Word Document (.docx)</div>
+      <p style="font-size: 0.82rem; color: var(--slate-500); margin-bottom: 1.25rem;" id="uploadModalDesc">Upload a new file. It will immediately replace the existing file in AWS S3 and sync with the tenant's app.</p>
+      <input type="file" id="agreementFileInput" accept=".docx" style="display: none;" onchange="handleFileSelected(event)">
+      <div style="border: 2px dashed var(--slate-300); border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; background: var(--slate-50);" onclick="document.getElementById('agreementFileInput').click()">
+        <div style="font-size: 2rem; margin-bottom: 0.5rem;" id="uploadDropIcon">📄</div>
+        <div style="font-weight: 700; font-size: 0.9rem;" id="uploadDropText">Click to Select File</div>
+        <div style="font-size: 0.75rem; color: var(--slate-500); margin-top: 0.25rem;" id="uploadDropHint">Standard Microsoft Word Document (.docx)</div>
       </div>
       <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.5rem;">
         <button class="btn btn-outline btn-sm" onclick="closeUploadModal()">Cancel</button>
-        <button class="btn btn-primary btn-sm" id="confirmUploadBtn" disabled onclick="executeDocxUpload()">Upload & Reissue</button>
+        <button class="btn btn-primary btn-sm" id="confirmUploadBtn" disabled onclick="executeAgreementUpload()">Upload & Save</button>
       </div>
     </div>
   </div>
@@ -844,7 +843,9 @@
     let API_BASE = localStorage.getItem('karamstay_api_url') || '/api/v1';
     let authToken = localStorage.getItem('karamstay_token') || null;
     let selectedAgreementId = null;
+    let selectedUploadDocType = 'docx';
     let stagedBase64File = null;
+    let stagedFileName = null;
     let liveTenancyRows = [];
     let livePayments = [];
 
@@ -1084,23 +1085,36 @@
     function renderAgreementsTable(list, tenantById = {}) {
       const tbody = document.getElementById('agreementsTableBody');
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--slate-500);">No agreements generated yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--slate-500);">No agreements generated yet.</td></tr>';
         return;
       }
       tbody.innerHTML = list.map(ag => {
         const tenant = tenantById[ag.tenant_id] || {};
         const formData = ag.form_data || {};
         const startStr = formData.start_date || (ag.created_at ? ag.created_at.slice(0, 10) : '--');
+        const hasDocx = Boolean(ag.docx_download_url || ag.docx_file_name);
+        const hasPdf = Boolean(ag.pdf_download_url);
         return `
         <tr>
           <td><strong>${esc(tenant.name || `Tenant #${ag.tenant_id}`)}</strong><br><span style="font-size: 0.75rem; color: var(--slate-500);">${esc(ag.template_name)}</span></td>
           <td>${esc(startStr)}</td>
-          <td><strong>${esc(ag.status.toUpperCase())}</strong></td>
-          <td><span class="badge badge-neutral">Stage ${esc(ag.tracker_stage)}</span></td>
-          <td><span class="badge ${ag.status === 'active' || ag.status === 'approved' ? 'badge-success' : 'badge-warning'}">${esc(ag.status.toUpperCase())}</span></td>
-          <td style="text-align: right; display: flex; gap: 0.35rem; justify-content: flex-end;">
-            <button class="btn btn-outline btn-sm" onclick="downloadAgreementDocx(${ag.id})">📥 Word (.docx)</button>
-            <button class="btn btn-primary btn-sm" onclick="openUploadModal(${ag.id})">📤 Reissue</button>
+          <td>
+            <span class="badge badge-neutral">Stage ${esc(ag.tracker_stage)}</span>
+            <span class="badge ${ag.status === 'active' || ag.status === 'approved' ? 'badge-success' : 'badge-warning'}" style="margin-left: 0.25rem;">${esc(ag.status.toUpperCase())}</span>
+          </td>
+          <td>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+              ${hasDocx ? `<button class="btn btn-outline btn-sm" onclick="downloadAgreementFile(${ag.id}, 'docx')">📥 Download</button>` : '<span style="font-size:0.75rem;color:var(--slate-400);">No .docx</span>'}
+              <button class="btn btn-primary btn-sm" onclick="openUploadModal(${ag.id}, 'docx')">${hasDocx ? '📤 Replace' : '➕ Add .docx'}</button>
+              ${hasDocx ? `<button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteAgreementFile(${ag.id}, 'docx')">🗑️ Delete</button>` : ''}
+            </div>
+          </td>
+          <td>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+              ${hasPdf ? `<button class="btn btn-outline btn-sm" onclick="downloadAgreementFile(${ag.id}, 'pdf')">📥 Download</button>` : '<span style="font-size:0.75rem;color:var(--slate-400);">No .pdf</span>'}
+              <button class="btn btn-primary btn-sm" onclick="openUploadModal(${ag.id}, 'pdf')">${hasPdf ? '📤 Replace' : '➕ Add .pdf'}</button>
+              ${hasPdf ? `<button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger);" onclick="deleteAgreementFile(${ag.id}, 'pdf')">🗑️ Delete</button>` : ''}
+            </div>
           </td>
         </tr>`;
       }).join('');
@@ -1212,20 +1226,42 @@
       }
     }
 
-    function openUploadModal(agId) {
+    function openUploadModal(agId, docType = 'docx') {
       selectedAgreementId = agId;
+      selectedUploadDocType = docType;
+      stagedBase64File = null;
+      stagedFileName = null;
+      const input = document.getElementById('agreementFileInput');
+      input.value = '';
+      const isPdf = docType === 'pdf';
+      input.accept = isPdf ? '.pdf,application/pdf' : '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      document.getElementById('uploadModalTitle').innerText = isPdf
+        ? '📕 Upload / Replace Main Agreement PDF (.pdf)'
+        : '📄 Upload / Replace Word Agreement (.docx)';
+      document.getElementById('uploadModalDesc').innerText = isPdf
+        ? 'Upload a new main agreement PDF. It will overwrite the active PDF in AWS S3 and sync across owner & tenant portals.'
+        : 'Upload a new Word agreement (.docx). It will overwrite the active .docx in AWS S3 and sync across owner & tenant portals.';
+      document.getElementById('uploadDropIcon').innerText = isPdf ? '📕' : '📄';
+      document.getElementById('uploadDropText').innerText = isPdf
+        ? 'Click to Select .pdf File'
+        : 'Click to Select .docx File';
+      document.getElementById('uploadDropHint').innerText = isPdf
+        ? 'Standard PDF Agreement Document (.pdf)'
+        : 'Standard Microsoft Word Document (.docx)';
+      document.getElementById('confirmUploadBtn').disabled = true;
       document.getElementById('uploadModal').classList.add('open');
     }
     function closeUploadModal() {
       document.getElementById('uploadModal').classList.remove('open');
       document.getElementById('confirmUploadBtn').disabled = true;
-      document.getElementById('uploadDropText').innerText = "Click or Drag & Drop .docx File Here";
       stagedBase64File = null;
+      stagedFileName = null;
     }
 
     function handleFileSelected(e) {
       const file = e.target.files[0];
       if (!file) return;
+      stagedFileName = file.name;
       document.getElementById('uploadDropText').innerText = `Selected: ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
       document.getElementById('confirmUploadBtn').disabled = false;
       const reader = new FileReader();
@@ -1235,35 +1271,66 @@
       reader.readAsDataURL(file);
     }
 
-    async function executeDocxUpload() {
+    async function executeAgreementUpload() {
       if (!selectedAgreementId || !stagedBase64File) return;
+      const isPdf = selectedUploadDocType === 'pdf';
+      const endpoint = isPdf ? 'replace-pdf' : 'replace-docx';
+      const fallbackName = isPdf ? `agreement-${selectedAgreementId}.pdf` : `agreement-${selectedAgreementId}.docx`;
       try {
-        const res = await fetch(`${API_BASE}/agreements/${selectedAgreementId}/upload-offline`, {
+        const res = await fetch(`${API_BASE}/agreements/${selectedAgreementId}/${endpoint}`, {
           method: 'POST',
           headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ file_base64: stagedBase64File, file_name: `agreement-${selectedAgreementId}.docx` })
+          body: JSON.stringify({ file_base64: stagedBase64File, file_name: stagedFileName || fallbackName })
         });
-        if (!res.ok) throw new Error("Upload failed");
-        showToast("Word agreement reissued and synced!", "success");
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || err.detail || "Upload failed");
+        }
+        showToast(isPdf ? "Main Agreement PDF updated and synced!" : "Word (.docx) agreement updated and synced!", "success");
         closeUploadModal();
         await refreshDashboardData();
-      } catch (_) {
-        showToast("Failed to upload replacement agreement", "error");
+      } catch (err) {
+        showToast(err.message || "Failed to upload agreement file", "error");
       }
     }
 
-    async function downloadAgreementDocx(agId) {
+    async function downloadAgreementFile(agId, docType = 'docx') {
       try {
-        const res = await fetch(`${API_BASE}/agreements/${agId}/docx`, { headers: authHeaders() });
-        if (!res.ok) throw new Error("Download failed");
+        const res = await fetch(`${API_BASE}/agreements/${agId}/file?doc_type=${encodeURIComponent(docType)}`, { headers: authHeaders() });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || err.detail || "Download failed");
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `KaramStay_Agreement_${agId}.docx`;
+        a.download = `KaramStay_Agreement_${agId}.${docType}`;
         a.click();
-      } catch (_) {
-        showToast("Failed to download agreement file", "error");
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        showToast(err.message || "Failed to download agreement file", "error");
+      }
+    }
+
+    async function deleteAgreementFile(agId, docType) {
+      const label = docType === 'pdf' ? 'Main Agreement PDF (.pdf)' : 'Word Agreement (.docx)';
+      if (!confirm(`Delete the ${label} for Agreement #${agId}? You can upload a new one afterwards.`)) {
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/agreements/${agId}/file?doc_type=${encodeURIComponent(docType)}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || err.detail || "Delete failed");
+        }
+        showToast(`${label} deleted.`, "success");
+        await refreshDashboardData();
+      } catch (err) {
+        showToast(err.message || "Failed to delete agreement file", "error");
       }
     }
 

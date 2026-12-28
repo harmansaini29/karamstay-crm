@@ -29,6 +29,8 @@ from app.features.tenants.repository import TenantRepository
 logger = logging.getLogger("karamstay.auth.otp")
 
 MAX_OTP_ATTEMPTS = 5
+MAX_DAILY_OTP_REQUESTS = 5
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
 
 
 class AuthService:
@@ -90,8 +92,20 @@ class AuthService:
             return None
 
         canonical_phone = tenant.phone
-        code = f"{secrets.randbelow(10**settings.otp_length):0{settings.otp_length}d}"
         now = utc_now()
+        day_start_utc = (
+            now.astimezone(IST_TZ)
+            .replace(hour=0, minute=0, second=0, microsecond=0)
+            .astimezone(timezone.utc)
+        )
+        daily_count = self.repository.count_otp_requests_since([phone.strip(), canonical_phone], day_start_utc)
+        if daily_count >= MAX_DAILY_OTP_REQUESTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Daily OTP limit reached (max 5 OTPs per day). Please try again tomorrow.",
+            )
+
+        code = f"{secrets.randbelow(10**settings.otp_length):0{settings.otp_length}d}"
         self.repository.add_otp_code(
             phone=phone,
             code_hash=hash_password(code),

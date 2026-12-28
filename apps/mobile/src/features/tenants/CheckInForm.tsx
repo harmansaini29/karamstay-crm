@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Switch } from 'react-native';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
@@ -51,6 +51,8 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
   const [rent, setRent] = useState('');
   const [deposit, setDeposit] = useState('');
   const [paperworkFee, setPaperworkFee] = useState('0');
+  const [tokenAmount, setTokenAmount] = useState('0');
+  const [prorateFirstMonth, setProrateFirstMonth] = useState(false);
   const [billingDay, setBillingDay] = useState('1');
   const [installmentCount, setInstallmentCount] = useState('1');
   const [bedIds, setBedIds] = useState<number[]>(passedBedIds || []);
@@ -145,8 +147,35 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
     setSelectedUnitId(val);
     if (val !== String(passedUnitId)) {
       setBedIds([]);
+      const matched = units.find((u) => String(u.id) === val);
+      if (matched) {
+        setRent(String(matched.rent ?? 0));
+        setDeposit(String(matched.deposit ?? 0));
+      }
     }
   };
+
+  // --- Live Calculation (Current Month Proration + Token Deduction + Next Month Rent) ---
+  const parsedDateParts = /^\d{4}-\d{2}-\d{2}$/.test(startDate.trim())
+    ? startDate.trim().split('-').map((n) => parseInt(n, 10))
+    : null;
+  const calcYear = parsedDateParts ? parsedDateParts[0] : new Date().getFullYear();
+  const calcMonth = parsedDateParts ? parsedDateParts[1] : new Date().getMonth() + 1;
+  const calcDay = parsedDateParts ? parsedDateParts[2] : new Date().getDate();
+  const daysInMonth = Math.max(28, new Date(calcYear, calcMonth, 0).getDate());
+
+  const effectiveMonthlyRent = isStaff ? (selectedUnitData?.rent ?? 0) : (parseFloat(rent) || 0);
+  const effectiveDeposit = isStaff ? (selectedUnitData?.deposit ?? 0) : (parseFloat(deposit) || 0);
+  const effectivePaperwork = parseFloat(paperworkFee) || 0;
+  const effectiveToken = Math.max(0, parseFloat(tokenAmount) || 0);
+
+  const isProrationApplied = prorateFirstMonth && calcDay > 1;
+  const billableDays = isProrationApplied ? Math.max(0, daysInMonth - calcDay) : daysInMonth;
+  const currentMonthRent = isProrationApplied
+    ? Math.round(((effectiveMonthlyRent * billableDays) / daysInMonth) * 100) / 100
+    : effectiveMonthlyRent;
+  const grossBookingTotal = currentMonthRent + effectiveDeposit + effectivePaperwork;
+  const netBookingDue = Math.max(0, Math.round((grossBookingTotal - effectiveToken) * 100) / 100);
 
   // --- Mutation ---
 
@@ -218,6 +247,9 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
     const paperworkNum = parseFloat(paperworkFee) || 0;
     if (isNaN(paperworkNum) || paperworkNum < 0) newErrors.paperworkFee = 'Paperwork fee must be 0 or a positive number';
 
+    const tokenNum = parseFloat(tokenAmount) || 0;
+    if (isNaN(tokenNum) || tokenNum < 0) newErrors.tokenAmount = 'Token amount must be 0 or a positive number';
+
     const billDayNum = parseInt(billingDay);
     if (isNaN(billDayNum) || billDayNum < 1 || billDayNum > 28)
       newErrors.billingDay = 'Billing day must be between 1 and 28';
@@ -243,6 +275,8 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
       monthly_rent: rentNum,
       security_deposit: depositNum,
       paperwork_fee: paperworkNum,
+      token_amount: tokenNum,
+      prorate_first_month: prorateFirstMonth,
       billing_day: billDayNum,
       installment_count: isStaff ? 1 : parseInt(installmentCount),
     });
@@ -433,22 +467,22 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
               <Ionicons name="shield-checkmark" size={16} color={colors.primary} style={{ marginRight: 6 }} />
               <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>
-                Rent & Deposit Preconfigured
+                Contract Rent & Deposit (Preconfigured)
               </Text>
             </View>
             <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 16 }}>
-              Contract rent and security deposit amounts are managed securely by property administration. You may enter any onboarding paperwork fee collected.
+              Monthly rent (₹{effectiveMonthlyRent.toLocaleString('en-IN')} from next month) & security deposit (₹{effectiveDeposit.toLocaleString('en-IN')}) are pre-set by administration. Adjust proration toggle, token paid, and paperwork fee below.
             </Text>
           </View>
         ) : (
           <View style={styles.row}>
             <Input
-              label="Contract Monthly Rent"
+              label="Monthly Rent (From Next Month)"
               value={rent}
               onChangeText={setRent}
               placeholder="INR"
               keyboardType="decimal-pad"
-              style={{ width: '48%' }}
+              style={{ flex: 1, minWidth: 0 }}
               error={errors.rent}
             />
             <Input
@@ -457,56 +491,112 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
               onChangeText={setDeposit}
               placeholder="INR"
               keyboardType="decimal-pad"
-              style={{ width: '48%' }}
+              style={{ flex: 1, minWidth: 0 }}
               error={errors.deposit}
             />
           </View>
         )}
 
-        <Input
-          label="Paperwork / Onboarding Fee (One-Time)"
-          value={paperworkFee}
-          onChangeText={setPaperworkFee}
-          placeholder="0"
-          keyboardType="decimal-pad"
-          error={errors.paperworkFee}
-        />
-
-        {!isStaff && (
-          <View
-            style={{
-              padding: 14,
-              borderRadius: 8,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              marginBottom: space.md,
-            }}
-          >
-            <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6 }}>
-              Initial Booking Dues Breakdown
+        {/* Proration Toggle Switch */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 12,
+            borderRadius: 8,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: prorateFirstMonth ? colors.primary : colors.border,
+            marginBottom: space.md,
+          }}
+        >
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 13 }}>
+              Prorate Current Month Rent
             </Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text style={{ color: colors.text, fontSize: 13 }}>First Month Rent:</Text>
-              <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{(parseFloat(rent) || 0).toLocaleString('en-IN')}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text style={{ color: colors.text, fontSize: 13 }}>Security Deposit:</Text>
-              <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{(parseFloat(deposit) || 0).toLocaleString('en-IN')}</Text>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text style={{ color: colors.text, fontSize: 13 }}>Paperwork / Onboarding Fee:</Text>
-              <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{(parseFloat(paperworkFee) || 0).toLocaleString('en-IN')}</Text>
-            </View>
-            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 6 }} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>Total Initial Booking Due:</Text>
-              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 14 }}>
-                ₹{((parseFloat(rent) || 0) + (parseFloat(deposit) || 0) + (parseFloat(paperworkFee) || 0)).toLocaleString('en-IN')}
-              </Text>
-            </View>
+            <Text style={{ color: colors.textMuted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>
+              {prorateFirstMonth
+                ? calcDay > 1
+                  ? `ON: Deducts first ${calcDay} days — charges ${billableDays}/${daysInMonth} days for this month. Full ₹${effectiveMonthlyRent.toLocaleString('en-IN')} starts next month.`
+                  : `ON: Day 1 check-in charges full ${daysInMonth}/${daysInMonth} days this month.`
+                : `OFF: Full month rent (₹${effectiveMonthlyRent.toLocaleString('en-IN')}) charged this month and from next month onwards.`}
+            </Text>
           </View>
-        )}
+          <Switch
+            value={prorateFirstMonth}
+            onValueChange={setProrateFirstMonth}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={prorateFirstMonth ? '#FFFFFF' : colors.textMuted}
+          />
+        </View>
+
+        <View style={styles.row}>
+          <Input
+            label="Token Amount (Deducted)"
+            value={tokenAmount}
+            onChangeText={setTokenAmount}
+            placeholder="0"
+            keyboardType="decimal-pad"
+            style={{ flex: 1, minWidth: 0 }}
+            error={errors.tokenAmount}
+          />
+          <Input
+            label="Paperwork Fee (One-Time)"
+            value={paperworkFee}
+            onChangeText={setPaperworkFee}
+            placeholder="0"
+            keyboardType="decimal-pad"
+            style={{ flex: 1, minWidth: 0 }}
+            error={errors.paperworkFee}
+          />
+        </View>
+
+        <View
+          style={{
+            padding: 14,
+            borderRadius: 8,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+            marginBottom: space.md,
+          }}
+        >
+          <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: '700', textTransform: 'uppercase', marginBottom: 8 }}>
+            Initial Booking Dues Breakdown
+          </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12.5 }}>Monthly Rent (Next Month Onwards):</Text>
+            <Text style={{ color: colors.textMuted, fontWeight: '600', fontSize: 12.5 }}>₹{effectiveMonthlyRent.toLocaleString('en-IN')}/mo</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={{ color: colors.text, fontSize: 13 }}>
+              Current Month Rent ({isProrationApplied ? `${billableDays}/${daysInMonth} days` : 'Full Month'}):
+            </Text>
+            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{currentMonthRent.toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={{ color: colors.text, fontSize: 13 }}>Security Deposit:</Text>
+            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{effectiveDeposit.toLocaleString('en-IN')}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+            <Text style={{ color: colors.text, fontSize: 13 }}>Paperwork / Onboarding Fee:</Text>
+            <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>₹{effectivePaperwork.toLocaleString('en-IN')}</Text>
+          </View>
+          {effectiveToken > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+              <Text style={{ color: '#10B981', fontWeight: '600', fontSize: 13 }}>Less: Token Amount Paid:</Text>
+              <Text style={{ color: '#10B981', fontWeight: '700', fontSize: 13 }}>- ₹{effectiveToken.toLocaleString('en-IN')}</Text>
+            </View>
+          )}
+          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 6 }} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>Net Initial Booking Due:</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 14 }}>
+              ₹{netBookingDue.toLocaleString('en-IN')}
+            </Text>
+          </View>
+        </View>
 
         <Input
           label="Monthly Billing Day"
@@ -598,6 +688,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 12,
   },
   bedChip: {
     flexDirection: 'row',

@@ -5,7 +5,7 @@ import { storage } from './storage';
 
 export const BIOMETRIC_STORAGE_KEY_ENABLED = 'karamstay_biometric_enabled';
 export const BIOMETRIC_STORAGE_KEY_SESSION = 'karamstay_biometric_session';
-export const BIOMETRIC_SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days in milliseconds
+export const BIOMETRIC_SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days in milliseconds
 
 export type BiometricType = 'face' | 'fingerprint' | 'iris' | 'generic' | 'none';
 
@@ -86,17 +86,32 @@ export const checkBiometricSupport = async (): Promise<BiometricSupportStatus> =
 
   try {
     const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+    const isBiometricEnrolled = await LocalAuthentication.isEnrolledAsync();
+    const enrolledLevel = await LocalAuthentication.getEnrolledLevelAsync().catch(
+      () => LocalAuthentication.SecurityLevel.NONE
+    );
+    const hasDevicePinOrBiometric =
+      isBiometricEnrolled || enrolledLevel >= LocalAuthentication.SecurityLevel.SECRET;
 
-    if (!hasHardware || !isEnrolled) {
+    if (!hasDevicePinOrBiometric) {
       return {
         hasHardware,
-        isEnrolled,
+        isEnrolled: false,
         biometricType: 'none',
         biometricLabel: !hasHardware
-          ? 'No biometric hardware found'
-          : 'No biometrics registered on device',
+          ? 'No screen lock or biometric configured'
+          : 'Set up phone PIN, Fingerprint, or Face ID in device settings',
         iconName: 'finger-print-outline',
+      };
+    }
+
+    if (!hasHardware || !isBiometricEnrolled) {
+      return {
+        hasHardware: true,
+        isEnrolled: true,
+        biometricType: 'generic',
+        biometricLabel: 'Phone PIN / Passcode',
+        iconName: 'shield-checkmark-outline',
       };
     }
 
@@ -192,7 +207,7 @@ export const setBiometricsEnabled = async (enabled: boolean): Promise<void> => {
 };
 
 /**
- * Synchronize newly rotated tokens into the persistent 7-day biometric session
+ * Synchronize newly rotated tokens into the persistent 30-day biometric/PIN session
  */
 export const syncBiometricSessionTokens = async (
   accessToken: string,
@@ -213,7 +228,7 @@ export const syncBiometricSessionTokens = async (
 };
 
 /**
- * Retrieve the active 7-day biometric session and validate expiration
+ * Retrieve the active 30-day biometric/PIN session and validate expiration
  */
 export const getBiometricSession = async (): Promise<BiometricCheckResult> => {
   try {
@@ -244,7 +259,7 @@ export const getBiometricSession = async (): Promise<BiometricCheckResult> => {
     const remainingMs = session.expiresAt - now;
 
     if (remainingMs <= 0) {
-      // 7-day session expired:
+      // 30-day session expired:
       // Strip sensitive tokens from memory so they can never be used to authenticate
       const expiredSessionMetadata: BiometricSessionData = {
         ...session,
@@ -282,7 +297,7 @@ export const getBiometricSession = async (): Promise<BiometricCheckResult> => {
 };
 
 /**
- * Store an active session with strict 7-day expiration timestamp in expo-secure-store
+ * Store an active session with 30-day expiration timestamp in expo-secure-store
  */
 export const saveBiometricSession = async (params: {
   accessToken: string;
@@ -334,11 +349,11 @@ export const promptBiometricAuth = async (
 
   try {
     const support = await checkBiometricSupport();
-    if (!support.hasHardware) {
-      return { success: false, error: 'Device does not support biometric authentication.' };
-    }
     if (!support.isEnrolled) {
-      return { success: false, error: 'No biometrics enrolled. Please set up Face ID or Fingerprint in device settings.' };
+      return {
+        success: false,
+        error: 'No biometric or phone PIN lock configured. Please enable screen lock in device settings.',
+      };
     }
 
     await triggerHaptic('impactLight');
@@ -346,7 +361,7 @@ export const promptBiometricAuth = async (
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage,
       cancelLabel: 'Cancel',
-      fallbackLabel: 'Use Password or OTP',
+      fallbackLabel: 'Use Phone PIN',
       disableDeviceFallback: false,
     });
 

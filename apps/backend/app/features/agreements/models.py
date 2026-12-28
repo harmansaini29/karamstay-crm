@@ -56,7 +56,15 @@ class Agreement(TimestampMixin, SoftDeleteMixin, AuditActorMixin, Base):
         if not self.docx_file_name:
             return None
         from app.core.storage import get_storage
-        return get_storage().presign_download(key=f"agreements/ag_{self.id}_{self.template_id}.docx")
+        storage = get_storage()
+        if self.s3_folder_path:
+            archived_key = f"{self.s3_folder_path}/agreement_{self.id}_{self.template_id}.docx"
+            if storage.object_exists(key=archived_key):
+                return storage.presign_download(key=archived_key)
+        canonical_key = f"agreements/ag_{self.id}_{self.template_id}.docx"
+        if storage.object_exists(key=canonical_key):
+            return storage.presign_download(key=canonical_key)
+        return None
 
     @property
     def pdf_download_url(self) -> str | None:
@@ -66,9 +74,10 @@ class Agreement(TimestampMixin, SoftDeleteMixin, AuditActorMixin, Base):
             archived_key = f"{self.s3_folder_path}/agreement_{self.id}_{self.template_id}.pdf"
             if storage.object_exists(key=archived_key):
                 return storage.presign_download(key=archived_key)
-        if not self.docx_file_name:
-            return None
-        return storage.presign_download(key=f"agreements/ag_{self.id}_{self.template_id}.pdf")
+        canonical_key = f"agreements/ag_{self.id}_{self.template_id}.pdf"
+        if storage.object_exists(key=canonical_key):
+            return storage.presign_download(key=canonical_key)
+        return None
 
 
 

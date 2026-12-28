@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import Date
 
@@ -48,6 +48,9 @@ class Tenancy(TimestampMixin, SoftDeleteMixin, AuditActorMixin, Base):
     monthly_rent: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     security_deposit: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     paperwork_fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    token_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    prorate_first_month: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    first_month_rent: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     billing_day: Mapped[int] = mapped_column(nullable=False, default=1)
     status: Mapped[str] = mapped_column(String(24), index=True, nullable=False, default="active")
     bed_ids: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)

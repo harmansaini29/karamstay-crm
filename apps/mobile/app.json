@@ -10,7 +10,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.karamstay.app",
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Allow KaramStay to authenticate with Face ID for quick 7-day biometric login."
+        "NSFaceIDUsageDescription": "Allow KaramStay to authenticate with Face ID or device passcode for quick 30-day login."
       }
     },
     "android": {
@@ -38,7 +38,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow KaramStay to authenticate with Face ID for quick 7-day biometric login."
+          "faceIDPermission": "Allow KaramStay to authenticate with Face ID or device passcode for quick 30-day login."
         }
       ],
       [

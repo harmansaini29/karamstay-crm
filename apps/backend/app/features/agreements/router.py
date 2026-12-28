@@ -9,6 +9,7 @@ from app.features.agreements.schemas import (
     AgreementCreate,
     AgreementKycSubmit,
     AgreementReplaceDocxRequest,
+    AgreementReplacePdfRequest,
     AgreementResponse,
     AgreementUpdate,
     OfflineUploadCreate,
@@ -87,6 +88,26 @@ def replace_docx(
     db: Annotated[Session, Depends(get_db)],
 ) -> AgreementResponse:
     return AgreementService(db).replace_docx(agreement_id, payload, current_user)
+
+
+@router.post("/agreements/{agreement_id}/replace-pdf", response_model=AgreementResponse)
+def replace_pdf(
+    agreement_id: int,
+    payload: AgreementReplacePdfRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> AgreementResponse:
+    return AgreementService(db).replace_pdf(agreement_id, payload, current_user)
+
+
+@router.delete("/agreements/{agreement_id}/file", response_model=AgreementResponse)
+def delete_agreement_file(
+    agreement_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    doc_type: str = "docx",
+) -> AgreementResponse:
+    return AgreementService(db).delete_agreement_file(agreement_id, doc_type, current_user)
 
 
 @router.post("/agreements/{agreement_id}/approve-and-archive", response_model=AgreementApproveResponse)

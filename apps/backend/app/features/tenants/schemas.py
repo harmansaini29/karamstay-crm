@@ -119,6 +119,8 @@ class TenancyCreate(BaseModel):
     monthly_rent: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     security_deposit: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     paperwork_fee: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    token_amount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
+    prorate_first_month: bool = False
     billing_day: int = Field(default=1, ge=1, le=28)
     bed_ids: list[int] | None = Field(default=None, min_length=1)
     installment_count: int = Field(default=1, ge=1, le=12)
@@ -136,6 +138,9 @@ class TenancyResponse(BaseModel):
     monthly_rent: Decimal
     security_deposit: Decimal
     paperwork_fee: Decimal = Decimal("0.00")
+    token_amount: Decimal = Decimal("0.00")
+    prorate_first_month: bool = False
+    first_month_rent: Decimal | None = None
     billing_day: int
     status: str
     bed_ids: list[int] | None
@@ -168,6 +173,9 @@ class TenancyContextResponse(BaseModel):
     monthly_rent: Decimal = Decimal("0.00")
     security_deposit: Decimal = Decimal("0.00")
     paperwork_fee: Decimal = Decimal("0.00")
+    token_amount: Decimal = Decimal("0.00")
+    prorate_first_month: bool = False
+    first_month_rent: Decimal | None = None
     billing_day: int = 1
     status: str = "pending_assignment"
     bed_ids: list[int] | None = None

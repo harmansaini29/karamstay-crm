@@ -140,7 +140,7 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
         style,
       ]}
     >
-      {/* 7-Day Session Validity Badge */}
+      {/* 30-Day Session Validity Badge */}
       <View style={styles.badgeRow}>
         <View
           style={[
@@ -168,8 +168,8 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
             ]}
           >
             {isExpired
-              ? '7-Day Session Expired'
-              : `7-Day Active Session • ${timeCountdownText}`}
+              ? '30-Day Session Expired'
+              : `30-Day Active Session • ${timeCountdownText}`}
           </Text>
         </View>
 
@@ -202,8 +202,8 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
           ]}
         >
           {isExpired
-            ? 'Your 7-day biometric authorization has expired. Please sign in below to establish a new 7-day window.'
-            : `Instantly access your account using ${biometricLabel}`}
+            ? 'Your 30-day biometric / phone PIN session has expired. Please sign in below to start a new 30-day window.'
+            : `Instantly access your account using ${biometricLabel} or phone PIN`}
         </Text>
       </View>
 
@@ -302,7 +302,7 @@ export const BiometricPromptCard: React.FC<BiometricPromptCardProps> = ({
             style={{ marginRight: 8 }}
           />
           <Text style={[styles.primaryButtonText, { color: '#FFFFFF' }]}>
-            Renew 7-Day Session with Password / OTP
+            Renew 30-Day Session with Password / OTP
           </Text>
         </TouchableOpacity>
       )}

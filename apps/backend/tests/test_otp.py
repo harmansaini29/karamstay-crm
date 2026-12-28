@@ -174,3 +174,23 @@ def test_otp_request_delivers_via_whatsapp_when_configured(client, db_session, m
     assert verify.json()["access_token"]
 
 
+def test_otp_daily_limit_5_per_tenant(client, db_session):
+    _seed_tenant(db_session, phone="+919810000102", name="Rate Limited Tenant")
+    _seed_tenant(db_session, phone="+919810000103", name="Second Tenant")
+
+    svc = AuthService(db_session)
+    for i in range(5):
+        # Mix phone formatting to verify canonical + raw deduping still enforces max 5/day
+        phone_input = "9810000102" if i % 2 == 0 else "+919810000102"
+        code = svc.request_otp(phone_input)
+        assert code is not None
+
+    blocked = client.post("/api/v1/auth/otp/request", json={"phone": "+919810000102"})
+    assert blocked.status_code == 429
+    assert "max 5 OTPs per day" in blocked.json()["message"]
+
+    # Another tenant is completely unaffected
+    other = client.post("/api/v1/auth/otp/request", json={"phone": "+919810000103"})
+    assert other.status_code == 200
+
+

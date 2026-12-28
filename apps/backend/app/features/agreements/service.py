@@ -17,6 +17,7 @@ from app.features.agreements.schemas import (
     AgreementCreate,
     AgreementKycSubmit,
     AgreementReplaceDocxRequest,
+    AgreementReplacePdfRequest,
     AgreementResponse,
     AgreementUpdate,
     OfflineUploadCreate,
@@ -330,6 +331,40 @@ class AgreementService:
         self.db.refresh(agreement)
         return agreement
 
+    def _replace_agreement_binary(
+        self,
+        agreement: Agreement,
+        *,
+        ext: str,
+        content_type: str,
+        file_name: str,
+        file_base64: str | None,
+        file_key: str | None,
+    ) -> str:
+        canonical_key = f"agreements/ag_{agreement.id}_{agreement.template_id}.{ext}"
+        raw_bytes: bytes | None = None
+        if file_base64:
+            raw_bytes = safe_b64decode(file_base64)
+        elif file_key and file_key != canonical_key:
+            raw_bytes = self.storage.get_bytes(key=file_key)
+
+        if not raw_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Valid {ext.upper()} file content is required",
+            )
+
+        self.storage.upload_bytes(key=canonical_key, data=raw_bytes, content_type=content_type)
+        active_key = canonical_key
+        if agreement.s3_folder_path:
+            archived_key = f"{agreement.s3_folder_path}/agreement_{agreement.id}_{agreement.template_id}.{ext}"
+            try:
+                self.storage.upload_bytes(key=archived_key, data=raw_bytes, content_type=content_type)
+                active_key = archived_key
+            except Exception:
+                pass
+        return active_key
+
     def replace_docx(
         self, agreement_id: int, payload: AgreementReplaceDocxRequest, current_user: User
     ) -> Agreement:
@@ -341,40 +376,95 @@ class AgreementService:
         if not file_name.lower().endswith(".docx"):
             file_name = f"{file_name}.docx"
 
-        docx_key = f"agreements/ag_{agreement.id}_{agreement.template_id}.docx"
-
-        if payload.file_base64:
-            raw_bytes = safe_b64decode(payload.file_base64)
-            self.storage.upload_bytes(
-                key=docx_key,
-                data=raw_bytes,
-                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            )
-            # If agreement was archived into an S3 folder path, sync the new docx there too
-            if agreement.s3_folder_path:
-                archive_key = f"{agreement.s3_folder_path}/{file_name}"
-                try:
-                    self.storage.upload_bytes(
-                        key=archive_key,
-                        data=raw_bytes,
-                        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    )
-                except Exception:
-                    pass
-        elif payload.file_key and payload.file_key != docx_key:
-            raw = self.storage.get_bytes(key=payload.file_key)
-            if raw:
-                self.storage.upload_bytes(
-                    key=docx_key,
-                    data=raw,
-                    content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                )
+        self._replace_agreement_binary(
+            agreement,
+            ext="docx",
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            file_name=file_name,
+            file_base64=payload.file_base64,
+            file_key=payload.file_key,
+        )
 
         agreement.docx_file_name = file_name
         agreement.docx_generated_at = utc_now()
         agreement.tracker_stage = max(agreement.tracker_stage, 2)
         if agreement.status in ("pending_tenant_fill", "form_submitted"):
             agreement.status = "docx_generated"
+        agreement.updated_by_id = current_user.id
+        self.db.commit()
+        self.db.refresh(agreement)
+        return agreement
+
+    def replace_pdf(
+        self, agreement_id: int, payload: AgreementReplacePdfRequest, current_user: User
+    ) -> Agreement:
+        """Replace or upload the main agreement PDF file in place."""
+        self._assert_access(current_user)
+        agreement = self.get_agreement(agreement_id, current_user)
+
+        file_name = payload.file_name or f"agreement_{agreement.id}_{agreement.template_id}.pdf"
+        if not file_name.lower().endswith(".pdf"):
+            file_name = f"{file_name}.pdf"
+
+        active_key = self._replace_agreement_binary(
+            agreement,
+            ext="pdf",
+            content_type="application/pdf",
+            file_name=file_name,
+            file_base64=payload.file_base64,
+            file_key=payload.file_key,
+        )
+        if agreement.s3_folder_path:
+            agreement.s3_archive_url = self.storage.presign_download(key=active_key)
+        agreement.tracker_stage = max(agreement.tracker_stage, 2)
+        if agreement.status in ("pending_tenant_fill", "form_submitted"):
+            agreement.status = "docx_generated"
+        agreement.updated_by_id = current_user.id
+        self.db.commit()
+        self.db.refresh(agreement)
+        return agreement
+
+    def delete_agreement_file(self, agreement_id: int, doc_type: str, current_user: User) -> Agreement:
+        """Delete the stored Word (.docx) or main Agreement PDF (.pdf) file for an agreement."""
+        self._assert_access(current_user)
+        agreement = self.get_agreement(agreement_id, current_user)
+        if doc_type not in ("docx", "pdf"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Only 'docx' or 'pdf' files can be deleted from an agreement",
+            )
+
+        canonical_key = f"agreements/ag_{agreement.id}_{agreement.template_id}.{doc_type}"
+        keys_to_delete = [canonical_key]
+        if agreement.s3_folder_path:
+            keys_to_delete.append(
+                f"{agreement.s3_folder_path}/agreement_{agreement.id}_{agreement.template_id}.{doc_type}"
+            )
+
+        for key in keys_to_delete:
+            if self.storage.object_exists(key=key):
+                self.storage.delete(key=key)
+
+        matching_docs = list(
+            self.db.scalars(
+                select(Document).where(
+                    Document.tenant_id == agreement.tenant_id,
+                    Document.file_key.in_(keys_to_delete),
+                    Document.deleted_at.is_(None),
+                )
+            )
+        )
+        now = utc_now()
+        for doc in matching_docs:
+            doc.deleted_at = now
+            doc.updated_by_id = current_user.id
+
+        if doc_type == "docx":
+            agreement.docx_file_name = None
+            agreement.docx_generated_at = None
+        else:
+            agreement.s3_archive_url = None
+
         agreement.updated_by_id = current_user.id
         self.db.commit()
         self.db.refresh(agreement)
@@ -428,30 +518,39 @@ class AgreementService:
         self.db.refresh(upload)
         return upload
 
+    def _resolve_agreement_key(self, agreement: Agreement, doc_type: str) -> tuple[str | None, str]:
+        if doc_type == "docx":
+            if agreement.s3_folder_path:
+                archived_key = f"{agreement.s3_folder_path}/agreement_{agreement.id}_{agreement.template_id}.docx"
+                if self.storage.object_exists(key=archived_key):
+                    default_name = f"agreement_{agreement.id}_{agreement.template_id}.docx"
+                    return archived_key, agreement.docx_file_name or default_name
+            if not agreement.docx_file_name:
+                return None, f"agreement_{agreement.id}_{agreement.template_id}.docx"
+            return (
+                f"agreements/ag_{agreement.id}_{agreement.template_id}.docx",
+                agreement.docx_file_name,
+            )
+        if doc_type == "pdf":
+            if agreement.s3_folder_path:
+                archived_key = f"{agreement.s3_folder_path}/agreement_{agreement.id}_{agreement.template_id}.pdf"
+                if self.storage.object_exists(key=archived_key):
+                    return archived_key, f"agreement_{agreement.id}_{agreement.template_id}.pdf"
+            return (
+                f"agreements/ag_{agreement.id}_{agreement.template_id}.pdf",
+                f"agreement_{agreement.id}_{agreement.template_id}.pdf",
+            )
+        if doc_type == "photo":
+            return agreement.tenant_photo_key, "tenant_photo.jpg"
+        if doc_type == "aadhar":
+            return agreement.aadhar_card_key, "aadhar_card.jpg"
+        if doc_type == "signature":
+            return agreement.signature_key, "signature.png"
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid doc_type: {doc_type}")
+
     def get_download_url(self, agreement_id: int, doc_type: str, current_user: User) -> dict[str, str]:
         agreement = self.get_agreement(agreement_id, current_user)
-        key = None
-        file_name = None
-        if doc_type == "docx":
-            if not agreement.docx_file_name:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Docx not generated yet")
-            key = f"agreements/ag_{agreement.id}_{agreement.template_id}.docx"
-            file_name = agreement.docx_file_name
-        elif doc_type == "pdf":
-            key = f"agreements/ag_{agreement.id}_{agreement.template_id}.pdf"
-            file_name = f"agreement_{agreement.id}_{agreement.template_id}.pdf"
-        elif doc_type == "photo":
-            key = agreement.tenant_photo_key
-            file_name = "tenant_photo.jpg"
-        elif doc_type == "aadhar":
-            key = agreement.aadhar_card_key
-            file_name = "aadhar_card.jpg"
-        elif doc_type == "signature":
-            key = agreement.signature_key
-            file_name = "signature.png"
-        else:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid doc_type: {doc_type}")
-
+        key, file_name = self._resolve_agreement_key(agreement, doc_type)
         if not key or not self.storage.object_exists(key=key):
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{doc_type} file not found in storage")
 
@@ -461,24 +560,18 @@ class AgreementService:
     def get_agreement_file_bytes(
         self, agreement_id: int, doc_type: str, current_user: User
     ) -> tuple[bytes, str, str]:
-        info = self.get_download_url(agreement_id, doc_type, current_user)
         agreement = self.get_agreement(agreement_id, current_user)
-        key_map = {
-            "docx": f"agreements/ag_{agreement.id}_{agreement.template_id}.docx",
-            "pdf": f"agreements/ag_{agreement.id}_{agreement.template_id}.pdf",
-            "photo": agreement.tenant_photo_key,
-            "aadhar": agreement.aadhar_card_key,
-            "signature": agreement.signature_key,
-        }
-        key = key_map.get(doc_type)
-        raw = self.storage.get_bytes(key=key) if key else None
+        key, file_name = self._resolve_agreement_key(agreement, doc_type)
+        if not key or not self.storage.object_exists(key=key):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{doc_type} file not found in storage")
+        raw = self.storage.get_bytes(key=key)
         if raw is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"{doc_type} content not found in storage",
             )
-        content_type = get_content_type_for_file(info["file_name"])
-        return raw, content_type, info["file_name"]
+        content_type = get_content_type_for_file(file_name)
+        return raw, content_type, file_name
 
     def get_upload_file_bytes(
         self, agreement_id: int, upload_id: int, current_user: User
