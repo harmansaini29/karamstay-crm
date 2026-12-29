@@ -194,3 +194,65 @@ def test_otp_daily_limit_5_per_tenant(client, db_session):
     assert other.status_code == 200
 
 
+def test_otp_email_channel_pipeline_mutually_exclusive_with_whatsapp(client, db_session, monkeypatch):
+    from app.core.config import settings
+    from tests.factories import auth_headers, create_user
+
+    create_user(db_session, role_name="owner", email="owner_email_otp@example.com")
+    headers = auth_headers(client, email="owner_email_otp@example.com")
+
+    # Seed tenant with email and tenant without email
+    tenant_with_email = Tenant(name="Email Tenant", phone="+919810000201", email="tenant.otp@example.com")
+    tenant_no_email = Tenant(name="No Email Tenant", phone="+919810000202", email=None)
+    db_session.add_all([tenant_with_email, tenant_no_email])
+    db_session.commit()
+
+    # Switch owner OTP toggle to Email (auto disables WhatsApp OTP)
+    switch_res = client.patch("/api/v1/settings", headers=headers, json={"email_otp_enabled": True})
+    assert switch_res.status_code == 200
+    assert switch_res.json()["otp_channel"] == "email"
+
+    email_sent: dict = {}
+    whatsapp_called = False
+
+    def fake_send_email(**kwargs):
+        email_sent.update(kwargs)
+        return {"status": "sent", "channel": "email"}
+
+    def fake_send_wa(**kwargs):
+        nonlocal whatsapp_called
+        whatsapp_called = True
+        return {"status": "sent"}
+
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "smtp_host", "smtp.gmail.com")
+    monkeypatch.setattr(settings, "smtp_username", "karamstays@gmail.com")
+    monkeypatch.setattr(settings, "smtp_password", "app-password-secret")
+    monkeypatch.setattr(settings, "whatsapp_cloud_api_token", "wa_token")
+    monkeypatch.setattr(settings, "whatsapp_phone_number_id", "123456789")
+    monkeypatch.setattr("app.features.auth.service.send_otp_email", fake_send_email)
+    monkeypatch.setattr("app.features.auth.service.send_otp_template", fake_send_wa)
+
+    # Tenant missing email gets clear 422
+    no_email_res = client.post("/api/v1/auth/otp/request", json={"phone": "+919810000202"})
+    assert no_email_res.status_code == 422
+
+    # Request by phone sends OTP via Email ONLY (WhatsApp stays OFF for OTP)
+    req_res = client.post("/api/v1/auth/otp/request", json={"phone": "9810000201"})
+    assert req_res.status_code == 200
+    body = req_res.json()
+    assert body["channel"] == "email"
+    assert body["destination_hint"] == "te****@example.com"
+    assert body["dev_otp"] is None
+    assert whatsapp_called is False
+    assert email_sent["to_email"] == "tenant.otp@example.com"
+
+    # Verify works using either phone or tenant email identifier
+    verify_res = client.post(
+        "/api/v1/auth/otp/verify",
+        json={"phone": "tenant.otp@example.com", "code": email_sent["code"]},
+    )
+    assert verify_res.status_code == 200
+    assert verify_res.json()["access_token"]
+
+

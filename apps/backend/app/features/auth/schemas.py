@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -13,16 +14,26 @@ class RefreshTokenRequest(BaseModel):
 
 
 class OtpRequestRequest(BaseModel):
-    phone: str = Field(min_length=8, max_length=32)
+    phone: str = Field(min_length=5, max_length=255)
 
 
 class OtpRequestResponse(BaseModel):
-    message: str = "If the phone number is registered, an OTP has been sent."
+    message: str = "If the account is registered, an OTP has been sent."
     dev_otp: str | None = None
+    channel: Literal["whatsapp", "email"] = "whatsapp"
+    destination_hint: str | None = None
+
+
+class OtpConfigResponse(BaseModel):
+    otp_channel: Literal["whatsapp", "email"] = "whatsapp"
+    whatsapp_otp_enabled: bool = True
+    email_otp_enabled: bool = False
+    whatsapp_configured: bool = False
+    email_configured: bool = False
 
 
 class OtpVerifyRequest(BaseModel):
-    phone: str = Field(min_length=8, max_length=32)
+    phone: str = Field(min_length=5, max_length=255)
     code: str = Field(min_length=4, max_length=8)
 
 

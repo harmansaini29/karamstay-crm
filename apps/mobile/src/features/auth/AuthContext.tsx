@@ -38,7 +38,11 @@ interface AuthContextType {
   hasAcceptedConsent: boolean;
   setHasAcceptedConsent: (val: boolean) => void;
   login: (email: string, password: string) => Promise<void>;
-  requestOtp: (phone: string) => Promise<string | undefined>;
+  requestOtp: (phone: string) => Promise<{
+    devOtp?: string;
+    channel: 'whatsapp' | 'email';
+    destinationHint?: string | null;
+  }>;
   verifyOtp: (phone: string, code: string) => Promise<void>;
   loginWithBiometrics: () => Promise<{
     success: boolean;
@@ -225,11 +229,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const requestOtp = async (phone: string): Promise<string | undefined> => {
+  const requestOtp = async (
+    phone: string
+  ): Promise<{ devOtp?: string; channel: 'whatsapp' | 'email'; destinationHint?: string | null }> => {
     try {
-      const cleanPhone = phone.replace(/[\s\-\(\)]/g, '');
-      const res = await apiClient.post('/auth/otp/request', { phone: cleanPhone });
-      return res.data?.dev_otp;
+      const trimmed = phone.trim();
+      const identifier = trimmed.includes('@') ? trimmed : trimmed.replace(/[\s\-\(\)]/g, '');
+      const res = await apiClient.post('/auth/otp/request', { phone: identifier });
+      return {
+        devOtp: res.data?.dev_otp ?? undefined,
+        channel: res.data?.channel === 'email' ? 'email' : 'whatsapp',
+        destinationHint: res.data?.destination_hint ?? null,
+      };
     } catch (err: any) {
       throw parseApiError(err);
     }
@@ -240,8 +251,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await storage.deleteItem('access_token');
       await storage.deleteItem('refresh_token');
       syncAuthHeaders(null);
-      const cleanPhone = phone.replace(/[\s\-\(\)]/g, '');
-      const response = await apiClient.post('/auth/otp/verify', { phone: cleanPhone, code: code.trim() });
+      const trimmed = phone.trim();
+      const identifier = trimmed.includes('@') ? trimmed : trimmed.replace(/[\s\-\(\)]/g, '');
+      const response = await apiClient.post('/auth/otp/verify', { phone: identifier, code: code.trim() });
       const { access_token, refresh_token } = response.data;
 
       await storage.setItem('access_token', access_token);

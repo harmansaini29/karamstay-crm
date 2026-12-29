@@ -51,6 +51,15 @@ class Settings(BaseSettings):
     late_fee_percent_per_day: Decimal = Decimal("1.0")
     invoice_generation_day: int = 1
 
+    # Email SMTP OTP Settings (Used when Owner switches Tenant OTP channel to Email)
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_from_name: str = "KaramStay"
+    smtp_use_tls: bool = True
+
     # Smart Collect / Virtual Accounts CMS Settings
     smart_collect_enabled: bool = True
     smart_collect_provider: str = "bank_cms"

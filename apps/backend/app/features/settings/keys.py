@@ -18,6 +18,7 @@ KEY_PAYEE_NAME = "payee_name"
 KEY_GRIEVANCE_OFFICER_NAME = "grievance_officer_name"
 KEY_GRIEVANCE_OFFICER_EMAIL = "grievance_officer_email"
 KEY_GRIEVANCE_OFFICER_PHONE = "grievance_officer_phone"
+KEY_OTP_CHANNEL = "otp_channel"
 
 DEFAULTS: dict[str, str] = {
     KEY_LATE_FEE_GRACE_DAYS: str(app_settings.late_fee_grace_days),
@@ -32,6 +33,7 @@ DEFAULTS: dict[str, str] = {
     KEY_GRIEVANCE_OFFICER_NAME: "Jasmeet Singh Saini",
     KEY_GRIEVANCE_OFFICER_EMAIL: "jasmeetsaini32@gmail.com",
     KEY_GRIEVANCE_OFFICER_PHONE: "+919833111626",
+    KEY_OTP_CHANNEL: "whatsapp",
 }
 
 
@@ -56,3 +58,8 @@ def get_agreement_reminder_days(db: Session) -> list[int]:
 
 def get_whatsapp_template(db: Session, key: str) -> str:
     return get_value(db, key)
+
+
+def get_otp_channel(db: Session) -> str:
+    val = (get_value(db, KEY_OTP_CHANNEL) or "whatsapp").strip().lower()
+    return val if val in ("whatsapp", "email") else "whatsapp"

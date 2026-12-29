@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import AuditLogService
 from app.core.config import settings
+from app.core.notify.email import is_configured as is_email_configured
+from app.core.notify.email import mask_email, send_otp_email
 from app.core.notify.fcm import is_configured as is_fcm_configured
 from app.core.notify.fcm import send_otp_push
 from app.core.notify.sms import is_sms_configured, send_sms
@@ -23,7 +25,7 @@ from app.core.security import (
 from app.features.auth.models import RefreshToken, Role, User
 from app.features.auth.repository import AuthRepository
 from app.features.auth.schemas import LoginRequest, TokenPairResponse
-from app.features.settings.keys import KEY_WHATSAPP_OTP_TEMPLATE, get_whatsapp_template
+from app.features.settings.keys import KEY_WHATSAPP_OTP_TEMPLATE, get_otp_channel, get_whatsapp_template
 from app.features.tenants.repository import TenantRepository
 
 logger = logging.getLogger("karamstay.auth.otp")
@@ -86,35 +88,55 @@ class AuthService:
         self.db.commit()
 
     def request_otp(self, phone: str) -> str | None:
-        tenant = self.tenant_repository.get_tenant_by_phone(phone)
+        dev_otp, _, _ = self.request_otp_with_context(phone)
+        return dev_otp
+
+    def request_otp_with_context(self, identifier: str) -> tuple[str | None, str, str | None]:
+        """Centralized OTP pipeline: enforces rate limits, generates/hashes OTP, and dispatches
+        strictly through the single active owner-selected channel ('whatsapp' OR 'email')."""
+        channel = get_otp_channel(self.db)
+        tenant = self.tenant_repository.resolve_tenant_by_identifier(identifier)
         if tenant is None:
-            logger.info("OTP requested for unregistered phone %s", phone)
-            return None
+            logger.info("OTP requested for unregistered identifier %s", identifier)
+            return None, channel, None
 
         canonical_phone = tenant.phone
+        clean_identifier = identifier.strip()
         now = utc_now()
         day_start_utc = (
             now.astimezone(IST_TZ)
             .replace(hour=0, minute=0, second=0, microsecond=0)
             .astimezone(timezone.utc)
         )
-        daily_count = self.repository.count_otp_requests_since([phone.strip(), canonical_phone], day_start_utc)
+        daily_count = self.repository.count_otp_requests_since(
+            [clean_identifier, canonical_phone],
+            day_start_utc,
+        )
         if daily_count >= MAX_DAILY_OTP_REQUESTS:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Daily OTP limit reached (max 5 OTPs per day). Please try again tomorrow.",
             )
 
+        if channel == "email" and not (tenant.email and tenant.email.strip()):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    "No email address is registered on this tenant profile. "
+                    "Please ask your PG owner or staff to add your email."
+                ),
+            )
+
         code = f"{secrets.randbelow(10**settings.otp_length):0{settings.otp_length}d}"
         self.repository.add_otp_code(
-            phone=phone,
+            phone=canonical_phone,
             code_hash=hash_password(code),
             expires_at=now + timedelta(minutes=settings.otp_expire_minutes),
             created_at=now,
         )
-        if canonical_phone != phone:
+        if clean_identifier != canonical_phone:
             self.repository.add_otp_code(
-                phone=canonical_phone,
+                phone=clean_identifier,
                 code_hash=hash_password(code),
                 expires_at=now + timedelta(minutes=settings.otp_expire_minutes),
                 created_at=now,
@@ -123,21 +145,52 @@ class AuthService:
 
         is_prod = settings.environment.strip().lower() == "production"
         delivered = False
-        if is_whatsapp_configured():
-            try:
-                whatsapp_res = send_otp_template(
-                    to=canonical_phone,
-                    code=code,
-                    template_name=get_whatsapp_template(self.db, KEY_WHATSAPP_OTP_TEMPLATE),
-                )
-                delivered = whatsapp_res.get("status") == "sent"
-            except Exception as exc:
-                logger.warning("WhatsApp send failed for %s: %s", canonical_phone, exc)
+        destination_hint: str | None = None
+
+        if channel == "email":
+            destination_hint = mask_email(tenant.email or "")
+            if is_email_configured():
+                try:
+                    email_res = send_otp_email(
+                        to_email=tenant.email or "",
+                        code=code,
+                        tenant_name=tenant.name,
+                        expire_minutes=settings.otp_expire_minutes,
+                    )
+                    delivered = email_res.get("status") == "sent"
+                except Exception as exc:
+                    logger.warning("Email OTP send failed for tenant_id=%s: %s", tenant.id, exc)
+        else:
+            if is_whatsapp_configured():
+                try:
+                    whatsapp_res = send_otp_template(
+                        to=canonical_phone,
+                        code=code,
+                        template_name=get_whatsapp_template(self.db, KEY_WHATSAPP_OTP_TEMPLATE),
+                    )
+                    delivered = whatsapp_res.get("status") == "sent"
+                except Exception as exc:
+                    logger.warning("WhatsApp send failed for %s: %s", canonical_phone, exc)
+
+            if not delivered and is_sms_configured():
+                try:
+                    sms_res = send_sms(
+                        to=canonical_phone,
+                        message=(
+                            f"Your KaramStay verification OTP code is {code}. "
+                            f"Valid for {settings.otp_expire_minutes} minutes."
+                        ),
+                    )
+                    if sms_res.get("status") in ("sent", "fallback"):
+                        delivered = sms_res.get("status") == "sent"
+                except Exception as exc:
+                    logger.warning("SMS send failed for %s: %s", canonical_phone, exc)
 
         # Firebase push notification (free instant OTP channel if tenant has registered device)
         if tenant.user_id and is_fcm_configured():
             try:
                 from app.features.notifications.repository import NotificationRepository
+
                 notif_repo = NotificationRepository(self.db)
                 tokens = notif_repo.list_device_tokens(tenant.user_id)
                 for dev in tokens:
@@ -147,36 +200,27 @@ class AuthService:
             except Exception as exc:
                 logger.warning("FCM OTP push failed for tenant %s: %s", tenant.name, exc)
 
-        if not delivered and is_sms_configured():
-            try:
-                sms_res = send_sms(
-                    to=canonical_phone,
-                    message=(
-                        f"Your KaramStay verification OTP code is {code}. "
-                        f"Valid for {settings.otp_expire_minutes} minutes."
-                    ),
-                )
-                if sms_res.get("status") in ("sent", "fallback"):
-                    delivered = sms_res.get("status") == "sent"
-            except Exception as exc:
-                logger.warning("SMS send failed for %s: %s", canonical_phone, exc)
-
         if not delivered:
             if is_prod:
-                logger.error("Failed to deliver production OTP via WhatsApp/FCM/SMS for tenant_id=%s", tenant.id)
+                logger.error(
+                    "Failed to deliver production OTP via channel=%s for tenant_id=%s",
+                    channel,
+                    tenant.id,
+                )
             else:
                 logger.warning(
-                    "Neither WhatsApp nor SMS gateway configured or delivered. Test OTP for %s (%s): %s",
+                    "OTP channel=%s not configured or not delivered. Test OTP for %s (%s): %s",
+                    channel,
                     tenant.name,
                     canonical_phone,
                     code,
                 )
 
-        return None if (is_prod or delivered) else code
+        return (None if (is_prod or delivered) else code), channel, destination_hint
 
     def verify_otp(self, phone: str, code: str) -> TokenPairResponse:
         now = utc_now()
-        tenant = self.tenant_repository.get_tenant_by_phone(phone)
+        tenant = self.tenant_repository.resolve_tenant_by_identifier(phone)
         lookup_phone = tenant.phone if tenant is not None else phone
 
         otp = self.repository.get_latest_active_otp(lookup_phone, now)
@@ -184,7 +228,7 @@ class AuthService:
             otp = self.repository.get_latest_active_otp(phone, now)
 
         is_prod = settings.environment.strip().lower() == "production"
-        is_gateway_active = is_whatsapp_configured() or is_sms_configured()
+        is_gateway_active = is_whatsapp_configured() or is_sms_configured() or is_email_configured()
         is_dev_bypass = (not is_prod) and (not is_gateway_active) and code == "123456"
 
         if otp is None and not is_dev_bypass:

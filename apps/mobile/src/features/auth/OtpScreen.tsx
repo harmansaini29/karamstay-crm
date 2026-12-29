@@ -24,9 +24,18 @@ interface OtpScreenProps {
 }
 
 export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
-  const { phone, devOtp } = route.params || { phone: '', devOtp: undefined };
+  const {
+    phone,
+    devOtp,
+    channel: initialChannel,
+    destinationHint: initialHint,
+  } = route.params || { phone: '', devOtp: undefined, channel: 'whatsapp', destinationHint: null };
   const { verifyOtp, requestOtp } = useAuth();
 
+  const [otpChannel, setOtpChannel] = useState<'whatsapp' | 'email'>(
+    initialChannel === 'email' ? 'email' : 'whatsapp'
+  );
+  const [destinationHint, setDestinationHint] = useState<string | null>(initialHint || null);
   const [code, setCode] = useState(devOtp || '');
   const [isLoading, setIsLoading] = useState(false);
   const [cooldown, setCooldown] = useState(30);
@@ -94,12 +103,22 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
     if (cooldown > 0) return;
     setIsLoading(true);
     try {
-      const newDevOtp = await requestOtp(phone);
-      if (newDevOtp) {
-        setCode(newDevOtp);
-        showToast(`Testing OTP: ${newDevOtp}`, 'success', 'New OTP Ready');
+      const otpRes = await requestOtp(phone);
+      setOtpChannel(otpRes.channel);
+      setDestinationHint(otpRes.destinationHint || null);
+      if (otpRes.devOtp) {
+        setCode(otpRes.devOtp);
+        showToast(`Testing OTP: ${otpRes.devOtp}`, 'success', 'New OTP Ready');
+      } else if (otpRes.channel === 'email') {
+        showToast(
+          otpRes.destinationHint
+            ? `New verification code sent to ${otpRes.destinationHint}.`
+            : 'New verification code sent to your registered email.',
+          'success',
+          'Email OTP Sent'
+        );
       } else {
-        showToast('New verification code sent to your WhatsApp.', 'success', 'OTP Sent');
+        showToast('New verification code sent to your WhatsApp.', 'success', 'WhatsApp OTP Sent');
       }
       setCooldown(30);
     } catch (err: any) {
@@ -179,16 +198,29 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
               {/* Main Card */}
               <View style={styles.mainCard}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>Verify Number</Text>
+                  <Text style={styles.cardTitle}>
+                    {otpChannel === 'email' ? 'Verify Email OTP' : 'Verify Number'}
+                  </Text>
                   <View style={styles.badgePill}>
                     <View style={styles.greenPulseDot} />
-                    <Text style={styles.badgeText}>Instant OTP</Text>
+                    <Text style={styles.badgeText}>
+                      {otpChannel === 'email' ? 'Email OTP' : 'WhatsApp OTP'}
+                    </Text>
                   </View>
                 </View>
 
                 <Text style={styles.cardDesc}>
-                  Enter the verification code sent to{' '}
-                  <Text style={styles.phoneHighlight}>{phone || 'your phone'}</Text>
+                  {otpChannel === 'email' ? (
+                    <>
+                      Enter the verification code sent to{' '}
+                      <Text style={styles.phoneHighlight}>{destinationHint || phone || 'your email'}</Text>
+                    </>
+                  ) : (
+                    <>
+                      Enter the verification code sent via WhatsApp to{' '}
+                      <Text style={styles.phoneHighlight}>{phone || 'your phone'}</Text>
+                    </>
+                  )}
                 </Text>
 
                 {/* Hidden Text Input with Segmented Visual Boxes */}
@@ -225,7 +257,9 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
                     </Text>
                   ) : (
                     <TouchableOpacity onPress={handleResend} disabled={isLoading}>
-                      <Text style={styles.resendActiveText}>Resend Code via SMS</Text>
+                      <Text style={styles.resendActiveText}>
+                        {otpChannel === 'email' ? 'Resend Code via Email' : 'Resend Code via WhatsApp'}
+                      </Text>
                     </TouchableOpacity>
                   )}
                 </View>

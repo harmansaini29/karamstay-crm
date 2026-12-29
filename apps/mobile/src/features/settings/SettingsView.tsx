@@ -5,19 +5,21 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
+import { color as semanticColor } from '../../theme/tokens';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Toast } from '../../components/States';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { BiometricSettingToggle } from '../../components/BiometricSettingToggle';
+import { showNotification, NoticeType } from '../../utils/notify';
 
 interface SettingsData {
   late_fee_grace_days: number;
@@ -26,6 +28,9 @@ interface SettingsData {
   whatsapp_otp_template: string;
   whatsapp_payment_confirmation_template: string;
   whatsapp_generic_notice_template: string;
+  otp_channel?: 'whatsapp' | 'email';
+  whatsapp_otp_enabled?: boolean;
+  email_otp_enabled?: boolean;
 }
 
 export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
@@ -40,17 +45,13 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
   const [otpTemplate, setOtpTemplate] = useState('');
   const [payConfTemplate, setPayConfTemplate] = useState('');
   const [noticeTemplate, setNoticeTemplate] = useState('');
+  const [otpChannel, setOtpChannel] = useState<'whatsapp' | 'email'>('whatsapp');
 
   // UI States
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   const { data: settings, isLoading } = useQuery<SettingsData>({
@@ -69,6 +70,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
       setOtpTemplate(settings.whatsapp_otp_template || '');
       setPayConfTemplate(settings.whatsapp_payment_confirmation_template || '');
       setNoticeTemplate(settings.whatsapp_generic_notice_template || '');
+      setOtpChannel(settings.otp_channel === 'email' ? 'email' : 'whatsapp');
     }
   }, [settings]);
 
@@ -79,15 +81,32 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
-      showToast('Settings saved successfully!', 'success');
+      queryClient.invalidateQueries({ queryKey: ['otp-config'] });
+      showToast('Settings saved successfully!', 'success', 'Done Successfully');
       setTimeout(() => {
         navigation.goBack();
       }, 1200);
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Save failed', 'error');
+      showToast(parseApiError(err).message || 'Save failed', 'error', 'Save Failed');
     },
   });
+
+  const handleToggleOtpChannel = (channel: 'whatsapp' | 'email', enabled: boolean) => {
+    const nextChannel: 'whatsapp' | 'email' = enabled
+      ? channel
+      : channel === 'whatsapp'
+      ? 'email'
+      : 'whatsapp';
+    setOtpChannel(nextChannel);
+    showToast(
+      nextChannel === 'email'
+        ? 'Email OTP selected (WhatsApp OTP turned OFF). Tap Save Settings to apply.'
+        : 'WhatsApp OTP selected (Email OTP turned OFF). Tap Save Settings to apply.',
+      'info',
+      'OTP Channel Updated'
+    );
+  };
 
   const handleSubmit = () => {
     const newErrors: { [key: string]: string } = {};
@@ -108,6 +127,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      showToast(Object.values(newErrors)[0] || 'Please check highlighted settings fields.', 'warning', 'Unfilled / Invalid Details');
       return;
     }
 
@@ -116,6 +136,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
       late_fee_grace_days: gd,
       late_fee_percent_per_day: fp,
       brand_name: brandName.trim(),
+      otp_channel: otpChannel,
       whatsapp_otp_template: otpTemplate.trim() || null,
       whatsapp_payment_confirmation_template: payConfTemplate.trim() || null,
       whatsapp_generic_notice_template: noticeTemplate.trim() || null,
@@ -129,8 +150,6 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
-        <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-        
         <View style={styles.header}>
           <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center' }} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={20} color={colors.primary} />
@@ -169,6 +188,50 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
             placeholder="e.g. KaramStay Residences"
             error={errors.brandName}
           />
+
+          <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: 14, marginTop: space.md, marginBottom: space.xs }}>
+            Tenant Login OTP Channel
+          </Text>
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              borderRadius: 12,
+              padding: space.md,
+              marginBottom: space.md,
+            }}
+          >
+            <Text style={{ color: colors.textMuted, fontSize: 12, lineHeight: 17, marginBottom: space.sm }}>
+              Only one OTP delivery channel can be active at a time. WhatsApp rent alerts &amp; receipts remain permanently ON.
+            </Text>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>WhatsApp OTP</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Default ON · Sent via Meta WhatsApp</Text>
+              </View>
+              <Switch
+                value={otpChannel === 'whatsapp'}
+                onValueChange={(val) => handleToggleOtpChannel('whatsapp', val)}
+                trackColor={{ false: colors.border, true: semanticColor.success.solid }}
+              />
+            </View>
+
+            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={{ color: colors.text, fontWeight: '700', fontSize: 14 }}>Email OTP</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Default OFF · Sent to tenant&apos;s registered email</Text>
+              </View>
+              <Switch
+                value={otpChannel === 'email'}
+                onValueChange={(val) => handleToggleOtpChannel('email', val)}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
+          </View>
 
           <Text style={{ color: colors.text, fontWeight: 'bold', fontSize: 14, marginVertical: space.sm }}>
             WhatsApp Notice Templates

@@ -632,6 +632,31 @@
             <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--success); font-weight: 700;">● Zero Middleman Commission Deductions</div>
           </div>
         </div>
+        <div style="margin-top: 1.5rem; background: #FFF; border: 1px solid var(--slate-200); border-radius: 10px; padding: 1.25rem 1.5rem;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <h4 style="font-size: 0.98rem; font-weight: 800; color: var(--slate-900); margin-bottom: 0.25rem;">🔐 Tenant Login OTP Channel</h4>
+              <p style="font-size: 0.8rem; color: var(--slate-500); margin: 0;">Only one OTP delivery channel can be enabled at a time. Turning one ON automatically turns the other OFF. Rent receipts &amp; alerts on WhatsApp remain permanently ON.</p>
+            </div>
+            <span class="badge badge-success" id="otpChannelBadge">Active: WhatsApp OTP</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem;">
+            <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer;">
+              <div>
+                <div style="font-size: 0.88rem; font-weight: 700; color: var(--slate-900);">💬 WhatsApp OTP</div>
+                <div style="font-size: 0.75rem; color: var(--slate-500);">Default ON • Meta Cloud API</div>
+              </div>
+              <input type="checkbox" id="toggleWhatsappOtp" checked onchange="handleOtpChannelToggle('whatsapp', this.checked)" style="width: 18px; height: 18px; accent-color: #10B981; cursor: pointer;">
+            </label>
+            <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 8px; padding: 0.85rem 1rem; cursor: pointer;">
+              <div>
+                <div style="font-size: 0.88rem; font-weight: 700; color: var(--slate-900);">📧 Email OTP</div>
+                <div style="font-size: 0.75rem; color: var(--slate-500);">Default OFF • Registered Tenant Email</div>
+              </div>
+              <input type="checkbox" id="toggleEmailOtp" onchange="handleOtpChannelToggle('email', this.checked)" style="width: 18px; height: 18px; accent-color: #E11D48; cursor: pointer;">
+            </label>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -948,14 +973,20 @@
           if (me.email) document.getElementById('userEmail').innerText = me.email;
         }
 
-        const [analyticsRes, tenantsRes, tenanciesRes, paymentsRes, agreementsRes, maintRes] = await Promise.all([
+        const [analyticsRes, tenantsRes, tenanciesRes, paymentsRes, agreementsRes, maintRes, settingsRes] = await Promise.all([
           fetch(`${API_BASE}/analytics/dashboard`, { headers: authHeaders() }),
           fetch(`${API_BASE}/tenants`, { headers: authHeaders() }),
           fetch(`${API_BASE}/tenancies`, { headers: authHeaders() }),
           fetch(`${API_BASE}/payments`, { headers: authHeaders() }),
           fetch(`${API_BASE}/agreements`, { headers: authHeaders() }),
           fetch(`${API_BASE}/maintenance`, { headers: authHeaders() }),
+          fetch(`${API_BASE}/settings`, { headers: authHeaders() }),
         ]);
+
+        if (settingsRes && settingsRes.ok) {
+          const s = await settingsRes.json();
+          syncOtpChannelUi(s.otp_channel || 'whatsapp');
+        }
 
         if (analyticsRes.ok) {
           const d = await analyticsRes.json();
@@ -1011,6 +1042,48 @@
         }
       } catch (err) {
         showToast("Failed to refresh live dashboard data", "error");
+      }
+    }
+
+    function syncOtpChannelUi(channel) {
+      const isEmail = channel === 'email';
+      const waBox = document.getElementById('toggleWhatsappOtp');
+      const emBox = document.getElementById('toggleEmailOtp');
+      const badge = document.getElementById('otpChannelBadge');
+      if (waBox) waBox.checked = !isEmail;
+      if (emBox) emBox.checked = isEmail;
+      if (badge) {
+        badge.innerText = isEmail ? 'Active: Email OTP' : 'Active: WhatsApp OTP';
+        badge.className = isEmail ? 'badge badge-warning' : 'badge badge-success';
+      }
+    }
+
+    async function handleOtpChannelToggle(clickedChannel, isChecked) {
+      const nextChannel = isChecked
+        ? clickedChannel
+        : (clickedChannel === 'whatsapp' ? 'email' : 'whatsapp');
+      syncOtpChannelUi(nextChannel);
+      try {
+        const res = await fetch(`${API_BASE}/settings`, {
+          method: 'PATCH',
+          headers: authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ otp_channel: nextChannel }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.message || err.detail || 'Failed to update OTP channel');
+        }
+        const updated = await res.json();
+        syncOtpChannelUi(updated.otp_channel || nextChannel);
+        showToast(
+          updated.otp_channel === 'email'
+            ? 'Email OTP enabled (WhatsApp OTP automatically turned OFF).'
+            : 'WhatsApp OTP enabled (Email OTP automatically turned OFF).',
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message || 'Could not update OTP channel setting', 'error');
+        await refreshDashboardData();
       }
     }
 

@@ -1,6 +1,7 @@
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class SettingsResponse(BaseModel):
@@ -16,6 +17,9 @@ class SettingsResponse(BaseModel):
     grievance_officer_name: str
     grievance_officer_email: str
     grievance_officer_phone: str
+    otp_channel: Literal["whatsapp", "email"] = "whatsapp"
+    whatsapp_otp_enabled: bool = True
+    email_otp_enabled: bool = False
 
 
 class SettingsUpdate(BaseModel):
@@ -31,3 +35,14 @@ class SettingsUpdate(BaseModel):
     grievance_officer_name: str | None = Field(default=None, max_length=120)
     grievance_officer_email: str | None = Field(default=None, max_length=255)
     grievance_officer_phone: str | None = Field(default=None, max_length=32)
+    otp_channel: Literal["whatsapp", "email"] | None = None
+    whatsapp_otp_enabled: bool | None = None
+    email_otp_enabled: bool | None = None
+
+    @model_validator(mode="after")
+    def validate_mutually_exclusive_otp_channel(self) -> "SettingsUpdate":
+        if self.whatsapp_otp_enabled is True and self.email_otp_enabled is True:
+            raise ValueError("WhatsApp OTP and Email OTP cannot both be enabled at the same time.")
+        if self.whatsapp_otp_enabled is False and self.email_otp_enabled is False:
+            raise ValueError("At least one OTP delivery channel (WhatsApp or Email) must remain active.")
+        return self

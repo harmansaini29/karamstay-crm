@@ -20,6 +20,43 @@ def test_get_settings_returns_defaults(client, db_session):
     assert body["late_fee_grace_days"] == 3
     assert body["agreement_reminder_days"] == [30, 15, 7, 1]
     assert body["whatsapp_otp_template"] == "karamstay_otp_login"
+    assert body["otp_channel"] == "whatsapp"
+    assert body["whatsapp_otp_enabled"] is True
+    assert body["email_otp_enabled"] is False
+
+
+def test_otp_channel_toggles_are_mutually_exclusive(client, db_session):
+    create_user(db_session, role_name="owner", email="owner_otp_toggle@example.com")
+    headers = auth_headers(client, email="owner_otp_toggle@example.com")
+
+    # Turn Email OTP ON -> WhatsApp OTP must automatically turn OFF
+    res_email = client.patch("/api/v1/settings", headers=headers, json={"email_otp_enabled": True})
+    assert res_email.status_code == 200
+    body_email = res_email.json()
+    assert body_email["otp_channel"] == "email"
+    assert body_email["email_otp_enabled"] is True
+    assert body_email["whatsapp_otp_enabled"] is False
+
+    # Turn WhatsApp OTP back ON -> Email OTP must automatically turn OFF
+    res_wa = client.patch("/api/v1/settings", headers=headers, json={"whatsapp_otp_enabled": True})
+    assert res_wa.status_code == 200
+    body_wa = res_wa.json()
+    assert body_wa["otp_channel"] == "whatsapp"
+    assert body_wa["whatsapp_otp_enabled"] is True
+    assert body_wa["email_otp_enabled"] is False
+
+    # Enabling both simultaneously must be rejected
+    both_on = client.patch(
+        "/api/v1/settings",
+        headers=headers,
+        json={"whatsapp_otp_enabled": True, "email_otp_enabled": True},
+    )
+    assert both_on.status_code == 422
+
+    # Public OTP config endpoint reflects active channel cleanly
+    pub_cfg = client.get("/api/v1/auth/otp/config")
+    assert pub_cfg.status_code == 200
+    assert pub_cfg.json()["otp_channel"] == "whatsapp"
 
 
 def test_update_settings_persists_and_returns_new_values(client, db_session):

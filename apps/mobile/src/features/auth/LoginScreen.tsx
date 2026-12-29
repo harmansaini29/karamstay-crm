@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useAuth } from './AuthContext';
 import { useTheme } from '../../theme/ThemeProvider';
+import { apiClient } from '../../api/client';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { showNotification, NoticeType } from '../../utils/notify';
@@ -52,6 +53,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   useEffect(() => {
     loadBiometricState();
+    apiClient
+      .get('/auth/otp/config')
+      .then((res) => {
+        if (res.data?.otp_channel === 'email') setOtpChannel('email');
+        else setOtpChannel('whatsapp');
+      })
+      .catch(() => {});
   }, []);
 
   const loadBiometricState = async () => {
@@ -124,6 +132,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isPhoneFocused, setIsPhoneFocused] = useState(false);
+  const [otpChannel, setOtpChannel] = useState<'whatsapp' | 'email'>('whatsapp');
 
   // Status
   const [isLoading, setIsLoading] = useState(false);
@@ -154,9 +163,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   const handleTenantRequestOtp = async () => {
     const newErrors: { [key: string]: string } = {};
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (!cleanPhone) newErrors.phone = 'Phone number box cannot be empty';
-    else if (cleanPhone.length < 8) newErrors.phone = 'Please enter a valid 10-digit mobile number';
+    const trimmed = phone.trim();
+    const isEmailInput = trimmed.includes('@');
+    const cleanPhone = trimmed.replace(/\D/g, '');
+    if (!trimmed) {
+      newErrors.phone = otpChannel === 'email' ? 'Phone number or email box cannot be empty' : 'Phone number box cannot be empty';
+    } else if (isEmailInput) {
+      if (!/\S+@\S+\.\S+/.test(trimmed)) newErrors.phone = 'Please enter a valid registered email address';
+    } else if (cleanPhone.length < 8) {
+      newErrors.phone = 'Please enter a valid 10-digit mobile number';
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -171,9 +187,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
     setErrors({});
     setIsLoading(true);
     try {
-      const devOtp = await requestOtp(phone.trim());
-      showToast('Verification code sent! Enter the 6-digit OTP to continue.', 'success', 'OTP Sent');
-      navigation.navigate('Otp', { phone: phone.trim(), devOtp });
+      const otpRes = await requestOtp(trimmed);
+      const sentVia = otpRes.channel === 'email' ? 'Email' : 'WhatsApp';
+      showToast(
+        otpRes.destinationHint
+          ? `Verification code sent via ${sentVia} to ${otpRes.destinationHint}.`
+          : `Verification code sent via ${sentVia}! Enter the 6-digit OTP to continue.`,
+        'success',
+        'OTP Sent'
+      );
+      navigation.navigate('Otp', {
+        phone: trimmed,
+        devOtp: otpRes.devOtp,
+        channel: otpRes.channel,
+        destinationHint: otpRes.destinationHint,
+      });
     } catch (err: any) {
       showToast(
         err?.message || 'Unable to send OTP right now. Please try again.',
@@ -283,16 +311,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                       <Text style={styles.cardTitle}>Tenant Login</Text>
                       <View style={styles.fastOtpBadge}>
                         <View style={styles.greenPulseDot} />
-                        <Text style={styles.fastOtpText}>Fast OTP</Text>
+                        <Text style={styles.fastOtpText}>
+                          {otpChannel === 'email' ? 'Email OTP' : 'WhatsApp OTP'}
+                        </Text>
                       </View>
                     </View>
 
                     <Text style={styles.cardDesc}>
-                      Enter your registered phone number to receive a secure OTP.
+                      {otpChannel === 'email'
+                        ? 'Enter your registered phone number or email to receive a secure OTP on your registered email.'
+                        : 'Enter your registered phone number to receive a secure OTP on WhatsApp.'}
                     </Text>
 
-                    {/* Phone Number Field */}
-                    <Text style={styles.fieldLabel}>PHONE NUMBER</Text>
+                    {/* Phone Number / Email Field */}
+                    <Text style={styles.fieldLabel}>
+                      {otpChannel === 'email' ? 'PHONE NUMBER OR EMAIL' : 'PHONE NUMBER'}
+                    </Text>
                     <View
                       style={[
                         styles.phoneInputContainer,
@@ -300,17 +334,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
                         errors.phone && styles.phoneInputError,
                       ]}
                     >
-                      <View style={styles.countryCodePill}>
-                        <Text style={styles.countryFlag}>🇮🇳</Text>
-                        <Text style={styles.countryCodeText}>+91</Text>
-                        <Ionicons name="chevron-down" size={13} color="#64748B" style={{ marginLeft: 3 }} />
-                      </View>
+                      {otpChannel === 'email' && phone.includes('@') ? (
+                        <View style={styles.countryCodePill}>
+                          <Ionicons name="mail-outline" size={16} color="#FF385C" />
+                        </View>
+                      ) : (
+                        <View style={styles.countryCodePill}>
+                          <Text style={styles.countryFlag}>🇮🇳</Text>
+                          <Text style={styles.countryCodeText}>+91</Text>
+                          <Ionicons name="chevron-down" size={13} color="#64748B" style={{ marginLeft: 3 }} />
+                        </View>
+                      )}
 
                       <TextInput
                         style={styles.phoneTextInput}
-                        placeholder="+91 XXXXX XXXXX"
+                        placeholder={otpChannel === 'email' ? '+91 XXXXX XXXXX or email' : '+91 XXXXX XXXXX'}
                         placeholderTextColor="#94A3B8"
-                        keyboardType="phone-pad"
+                        keyboardType={otpChannel === 'email' ? 'email-address' : 'phone-pad'}
+                        autoCapitalize="none"
                         value={phone}
                         onChangeText={(val) => {
                           setPhone(val);

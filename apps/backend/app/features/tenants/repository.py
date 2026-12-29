@@ -56,6 +56,21 @@ class TenantRepository:
                     return t
         return None
 
+    def get_tenant_by_email(self, email: str) -> Tenant | None:
+        clean = (email or "").strip().lower()
+        if not clean:
+            return None
+        stmt = select(Tenant).where(func.lower(Tenant.email) == clean, Tenant.deleted_at.is_(None))
+        return self.db.scalar(stmt)
+
+    def resolve_tenant_by_identifier(self, identifier: str) -> Tenant | None:
+        raw = (identifier or "").strip()
+        if not raw:
+            return None
+        if "@" in raw:
+            return self.get_tenant_by_email(raw)
+        return self.get_tenant_by_phone(raw)
+
     def get_tenant_by_user_id(self, user_id: int) -> Tenant | None:
         statement = select(Tenant).where(Tenant.user_id == user_id, Tenant.deleted_at.is_(None))
         tenant = self.db.scalar(statement)
