@@ -2,8 +2,6 @@ import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { Platform } from 'react-native';
 import { storage } from '../utils/storage';
 import { syncBiometricSessionTokens } from '../utils/biometrics';
-// Mock DB — loaded only when EXPO_PUBLIC_MOCK_API === 'true'
-import { handleMockRequest } from './mockDb';
 
 export interface ApiError {
   code: string;
@@ -16,14 +14,11 @@ const BASE_URL =
   process.env.EXPO_PUBLIC_API_BASE_URL ||
   process.env.EXPO_PUBLIC_API_URL ||
   'https://api.karamstay.in/api/v1';
-// Mock mode is strictly opt-in: it only turns on when EXPO_PUBLIC_MOCK_API is explicitly
-// 'true' (e.g. via local apps/mobile/.env). Production builds always hit BASE_URL.
-const USE_MOCK = process.env.EXPO_PUBLIC_MOCK_API === 'true';
 
-// Base Axios instance
+// Base Axios instance (45s timeout for KYC photo & PDF agreement compilation uploads)
 export const apiClient = axios.create({
   baseURL: BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -32,7 +27,7 @@ export const apiClient = axios.create({
 // A separate instance without polyfills to prevent infinite recursion
 const rawClient = axios.create({
   baseURL: BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -88,8 +83,6 @@ const addRefreshSubscriber = (
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    if (USE_MOCK) return Promise.reject(error); // Skip refresh loops in mock mode
-
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
     const reqUrl = originalRequest?.url || '';
     const isAuthEndpoint =
@@ -399,32 +392,4 @@ export const resolveStorageUrl = (url?: string | null): string => {
   }
   return url;
 };
-
-// Mock mode request interceptor
-apiClient.interceptors.request.use((config) => {
-  if (USE_MOCK) {
-    // In mock mode, intercept all calls and route to the isolated mock router.
-    config.adapter = (async (cfg: any) => {
-      try {
-        const res = await handleMockRequest(cfg);
-        return {
-          data: res.data,
-          status: res.status,
-          statusText: 'OK',
-          headers: {},
-          config: cfg,
-        };
-      } catch (err: any) {
-        throw new AxiosError(err.message, undefined, cfg, undefined, {
-          data: { code: 'INTERNAL_ERROR', message: err.message },
-          status: 500,
-          statusText: 'Internal Error',
-          headers: {},
-          config: cfg,
-        } as any);
-      }
-    }) as any;
-  }
-  return config;
-});
 

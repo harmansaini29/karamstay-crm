@@ -360,9 +360,8 @@ export const LegalVault: React.FC<{ navigation: any }> = ({ navigation }) => {
         uploadUrl = resolveStorageUrl(uploadUrl);
       }
 
-      const isInternalMock = uploadUrl && (
-        uploadUrl.includes('s3.local.karamstay.internal') ||
-        uploadUrl.includes('mock-presigned-url')
+      const isInternalMock = Boolean(
+        uploadUrl && uploadUrl.includes('s3.local.karamstay.internal')
       );
 
       if (uploadUrl && !isInternalMock) {

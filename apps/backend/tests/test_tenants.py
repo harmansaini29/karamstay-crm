@@ -468,3 +468,30 @@ def test_tenant_cannot_view_other_tenant_profile(client, db_session):
     response = client.get(f"/api/v1/tenants/{tenant_record['id']}", headers=tenant_headers)
     assert response.status_code == 403
     assert other_tenant_user.id != tenant_record["id"]
+
+
+def test_re_onboarding_archived_tenant_phone_restores_cleanly(client, db_session):
+    create_user(db_session, role_name="owner", email="owner-readd@example.com")
+    headers = auth_headers(client, email="owner-readd@example.com")
+
+    created = client.post(
+        "/api/v1/tenants",
+        headers=headers,
+        json={"name": "Archived Tenant", "phone": "+919810000777", "email": "old@example.com"},
+    )
+    assert created.status_code == 201
+    tenant_id = created.json()["id"]
+
+    archived = client.delete(f"/api/v1/tenants/{tenant_id}", headers=headers)
+    assert archived.status_code == 204
+
+    re_onboarded = client.post(
+        "/api/v1/tenants",
+        headers=headers,
+        json={"name": "Restored Tenant", "phone": "9810000777", "email": "new@example.com"},
+    )
+    assert re_onboarded.status_code == 201
+    body = re_onboarded.json()
+    assert body["id"] == tenant_id
+    assert body["name"] == "Restored Tenant"
+    assert body["email"] == "new@example.com"

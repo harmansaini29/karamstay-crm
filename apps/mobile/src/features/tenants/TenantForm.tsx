@@ -155,7 +155,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
           label="Full Name"
           value={name}
           onChangeText={setName}
-          placeholder="e.g. John Doe"
+          placeholder="e.g. Rahul Sharma"
           error={errors.name}
         />
 
@@ -172,7 +172,7 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
           label="Email Address"
           value={email}
           onChangeText={setEmail}
-          placeholder="e.g. john@example.com"
+          placeholder="e.g. rahul@gmail.com"
           keyboardType="email-address"
           error={errors.email}
         />

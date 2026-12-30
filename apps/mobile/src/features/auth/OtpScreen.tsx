@@ -26,29 +26,22 @@ interface OtpScreenProps {
 export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
   const {
     phone,
-    devOtp,
     channel: initialChannel,
     destinationHint: initialHint,
-  } = route.params || { phone: '', devOtp: undefined, channel: 'whatsapp', destinationHint: null };
+  } = route.params || { phone: '', channel: 'whatsapp', destinationHint: null };
   const { verifyOtp, requestOtp } = useAuth();
 
   const [otpChannel, setOtpChannel] = useState<'whatsapp' | 'email'>(
     initialChannel === 'email' ? 'email' : 'whatsapp'
   );
   const [destinationHint, setDestinationHint] = useState<string | null>(initialHint || null);
-  const [code, setCode] = useState(devOtp || '');
+  const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [cooldown, setCooldown] = useState(30);
   const [error, setError] = useState('');
   const [isFocused, setIsFocused] = useState(false);
 
   const inputRef = useRef<TextInput>(null);
-
-  useEffect(() => {
-    if (devOtp) {
-      showNotification(`Testing OTP: ${devOtp}`, 'info', 'OTP Ready');
-    }
-  }, [devOtp]);
 
   // Handle cooldown countdown
   useEffect(() => {
@@ -106,10 +99,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
       const otpRes = await requestOtp(phone);
       setOtpChannel(otpRes.channel);
       setDestinationHint(otpRes.destinationHint || null);
-      if (otpRes.devOtp) {
-        setCode(otpRes.devOtp);
-        showToast(`Testing OTP: ${otpRes.devOtp}`, 'success', 'New OTP Ready');
-      } else if (otpRes.channel === 'email') {
+      if (otpRes.channel === 'email') {
         showToast(
           otpRes.destinationHint
             ? `New verification code sent to ${otpRes.destinationHint}.`

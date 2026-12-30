@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditLogService
@@ -64,7 +65,24 @@ class TenantService:
                 detail="A tenant with this phone number already exists",
             )
 
-        stmt_user = select(User).where(User.phone == clean_phone)
+        digits = "".join(c for c in clean_phone if c.isdigit())
+        phone_candidates = [clean_phone]
+        if len(digits) >= 10:
+            last10 = digits[-10:]
+            for cand in (last10, f"+91{last10}", f"91{last10}", f"0{last10}"):
+                if cand not in phone_candidates:
+                    phone_candidates.append(cand)
+
+        # If a tenant with this phone was previously archived (soft-deleted), restore & update
+        # instead of colliding on the unique tenants.phone constraint.
+        archived_tenant = self.db.scalar(
+            select(Tenant).where(
+                Tenant.phone.in_(phone_candidates),
+                Tenant.deleted_at.is_not(None),
+            )
+        )
+
+        stmt_user = select(User).where(User.phone.in_(phone_candidates))
         existing_user = self.db.scalars(stmt_user).first()
         if existing_user is not None:
             existing_user.deleted_at = None
@@ -98,21 +116,45 @@ class TenantService:
             self.db.flush()
             user_id = new_user.id
 
-        tenant = Tenant(
-            user_id=user_id,
-            name=payload.name.strip(),
-            phone=clean_phone,
-            email=payload.email.strip().lower() if payload.email else None,
-            date_of_birth=payload.date_of_birth,
-            occupation=payload.occupation,
-            emergency_contact_name=payload.emergency_contact_name,
-            emergency_contact_phone=payload.emergency_contact_phone,
-            owner_notes=payload.owner_notes,
-            created_by_id=current_user.id,
-            updated_by_id=current_user.id,
-        )
-        self.repository.add_tenant(tenant)
-        self.db.flush()
+        clean_tenant_email = payload.email.strip().lower() if payload.email else None
+        if archived_tenant is not None:
+            archived_tenant.deleted_at = None
+            archived_tenant.user_id = user_id
+            archived_tenant.name = payload.name.strip()
+            archived_tenant.phone = clean_phone
+            archived_tenant.email = clean_tenant_email
+            archived_tenant.date_of_birth = payload.date_of_birth
+            archived_tenant.occupation = payload.occupation
+            archived_tenant.emergency_contact_name = payload.emergency_contact_name
+            archived_tenant.emergency_contact_phone = payload.emergency_contact_phone
+            archived_tenant.owner_notes = payload.owner_notes
+            archived_tenant.status = "active"
+            archived_tenant.updated_by_id = current_user.id
+            tenant = archived_tenant
+        else:
+            tenant = Tenant(
+                user_id=user_id,
+                name=payload.name.strip(),
+                phone=clean_phone,
+                email=clean_tenant_email,
+                date_of_birth=payload.date_of_birth,
+                occupation=payload.occupation,
+                emergency_contact_name=payload.emergency_contact_name,
+                emergency_contact_phone=payload.emergency_contact_phone,
+                owner_notes=payload.owner_notes,
+                created_by_id=current_user.id,
+                updated_by_id=current_user.id,
+            )
+            self.repository.add_tenant(tenant)
+
+        try:
+            self.db.flush()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A tenant or account with this phone number or email already exists.",
+            ) from exc
         self.audit.record(
             user_id=current_user.id,
             action="tenant.create",

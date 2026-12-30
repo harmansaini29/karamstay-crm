@@ -39,7 +39,6 @@ interface AuthContextType {
   setHasAcceptedConsent: (val: boolean) => void;
   login: (email: string, password: string) => Promise<void>;
   requestOtp: (phone: string) => Promise<{
-    devOtp?: string;
     channel: 'whatsapp' | 'email';
     destinationHint?: string | null;
   }>;
@@ -231,13 +230,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const requestOtp = async (
     phone: string
-  ): Promise<{ devOtp?: string; channel: 'whatsapp' | 'email'; destinationHint?: string | null }> => {
+  ): Promise<{ channel: 'whatsapp' | 'email'; destinationHint?: string | null }> => {
     try {
       const trimmed = phone.trim();
       const identifier = trimmed.includes('@') ? trimmed : trimmed.replace(/[\s\-\(\)]/g, '');
       const res = await apiClient.post('/auth/otp/request', { phone: identifier });
       return {
-        devOtp: res.data?.dev_otp ?? undefined,
         channel: res.data?.channel === 'email' ? 'email' : 'whatsapp',
         destinationHint: res.data?.destination_hint ?? null,
       };

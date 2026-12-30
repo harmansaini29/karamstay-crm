@@ -198,7 +198,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       );
       navigation.navigate('Otp', {
         phone: trimmed,
-        devOtp: otpRes.devOtp,
         channel: otpRes.channel,
         destinationHint: otpRes.destinationHint,
       });
