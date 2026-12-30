@@ -68,6 +68,8 @@ class SettingsService:
                 update_data["otp_channel"] = "whatsapp"
 
         for field, value in update_data.items():
+            if value is None:
+                continue
             key = FIELD_TO_KEY[field]
             serialized = json.dumps(value) if isinstance(value, list) else str(value)
             self.repository.set(key, serialized)

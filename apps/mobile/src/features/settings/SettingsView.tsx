@@ -60,6 +60,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
       const res = await apiClient.get('/settings');
       return res.data;
     },
+    refetchOnMount: 'always',
   });
 
   useEffect(() => {
@@ -74,12 +75,38 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
     }
   }, [settings]);
 
+  const otpChannelMutation = useMutation({
+    mutationFn: async (nextChannel: 'whatsapp' | 'email') => {
+      const res = await apiClient.patch('/settings', { otp_channel: nextChannel });
+      return res.data as SettingsData;
+    },
+    onSuccess: (updated) => {
+      const resolved = updated?.otp_channel === 'email' ? 'email' : 'whatsapp';
+      setOtpChannel(resolved);
+      queryClient.setQueryData(['settings'], updated);
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['otp-config'] });
+      showToast(
+        resolved === 'email'
+          ? 'Email OTP enabled and saved! WhatsApp OTP is now OFF.'
+          : 'WhatsApp OTP enabled and saved! Email OTP is now OFF.',
+        'success',
+        'Done Successfully'
+      );
+    },
+    onError: (err: any) => {
+      setOtpChannel(settings?.otp_channel === 'email' ? 'email' : 'whatsapp');
+      showToast(parseApiError(err).message || 'Could not update OTP channel.', 'error', 'Update Failed');
+    },
+  });
+
   const updateSettingsMutation = useMutation({
     mutationFn: async (payload: any) => {
       const res = await apiClient.patch('/settings', payload);
       return res.data;
     },
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['settings'], updated);
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       queryClient.invalidateQueries({ queryKey: ['otp-config'] });
       showToast('Settings saved successfully!', 'success', 'Done Successfully');
@@ -93,19 +120,14 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
   });
 
   const handleToggleOtpChannel = (channel: 'whatsapp' | 'email', enabled: boolean) => {
+    if (otpChannelMutation.isPending) return;
     const nextChannel: 'whatsapp' | 'email' = enabled
       ? channel
       : channel === 'whatsapp'
       ? 'email'
       : 'whatsapp';
     setOtpChannel(nextChannel);
-    showToast(
-      nextChannel === 'email'
-        ? 'Email OTP selected (WhatsApp OTP turned OFF). Tap Save Settings to apply.'
-        : 'WhatsApp OTP selected (Email OTP turned OFF). Tap Save Settings to apply.',
-      'info',
-      'OTP Channel Updated'
-    );
+    otpChannelMutation.mutate(nextChannel);
   };
 
   const handleSubmit = () => {
@@ -137,9 +159,9 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
       late_fee_percent_per_day: fp,
       brand_name: brandName.trim(),
       otp_channel: otpChannel,
-      whatsapp_otp_template: otpTemplate.trim() || null,
-      whatsapp_payment_confirmation_template: payConfTemplate.trim() || null,
-      whatsapp_generic_notice_template: noticeTemplate.trim() || null,
+      whatsapp_otp_template: otpTemplate.trim() || undefined,
+      whatsapp_payment_confirmation_template: payConfTemplate.trim() || undefined,
+      whatsapp_generic_notice_template: noticeTemplate.trim() || undefined,
     };
 
     updateSettingsMutation.mutate(payload);
@@ -213,6 +235,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
               </View>
               <Switch
                 value={otpChannel === 'whatsapp'}
+                disabled={otpChannelMutation.isPending || isLoading}
                 onValueChange={(val) => handleToggleOtpChannel('whatsapp', val)}
                 trackColor={{ false: colors.border, true: semanticColor.success.solid }}
               />
@@ -227,6 +250,7 @@ export const SettingsView: React.FC<{ navigation: any }> = ({ navigation }) => {
               </View>
               <Switch
                 value={otpChannel === 'email'}
+                disabled={otpChannelMutation.isPending || isLoading}
                 onValueChange={(val) => handleToggleOtpChannel('email', val)}
                 trackColor={{ false: colors.border, true: colors.primary }}
               />
