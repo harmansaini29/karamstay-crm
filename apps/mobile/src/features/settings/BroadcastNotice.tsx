@@ -14,7 +14,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
 import { notifyAlert } from '../../utils/dialogs';
-import { showNotification } from '../../utils/notify';
+import { showNotification, showApiErrorToast } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
@@ -71,7 +71,7 @@ export const BroadcastNotice: React.FC<{ navigation: any }> = ({ navigation }) =
       );
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Broadcast failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Broadcast Failed');
     },
   });
 

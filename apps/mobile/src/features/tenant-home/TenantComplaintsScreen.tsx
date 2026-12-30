@@ -8,7 +8,8 @@ import { Card } from '../../components/Card';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
-import { Toast, LoadingSkeleton, ErrorState, EmptyState } from '../../components/States';
+import { LoadingSkeleton, ErrorState, EmptyState } from '../../components/States';
+import { showNotification, showApiErrorToast, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -37,15 +38,10 @@ export const TenantComplaintsScreen: React.FC = () => {
   const [description, setDescription] = useState('');
 
   // UI States
-  const [toastMsg, setToastMsg] = useState('');
-  const [toastVisible, setToastVisible] = useState(false);
-  const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
-    setToastMsg(msg);
-    setToastType(type);
-    setToastVisible(true);
+  const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
+    showNotification(msg, type, title);
   };
 
   // Queries
@@ -82,10 +78,10 @@ export const TenantComplaintsScreen: React.FC = () => {
       setCategory('');
       setPriority('medium');
       setDescription('');
-      showToast('Complaint ticket filed successfully!', 'success');
+      showToast('Complaint ticket filed successfully!', 'success', 'Done Successfully');
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Submission failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Could Not Submit Complaint');
     },
   });
 
@@ -171,8 +167,6 @@ export const TenantComplaintsScreen: React.FC = () => {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <ResponsiveContainer>
-      <Toast message={toastMsg} visible={toastVisible} type={toastType} onDismiss={() => setToastVisible(false)} />
-      
       {/* Header */}
       <View style={[styles.header, { paddingHorizontal: horizontalGutter }]}>
         <View style={{ flex: 1, marginRight: space.sm }}>

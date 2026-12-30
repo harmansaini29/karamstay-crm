@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { BrandLogo } from '../../components/BrandLogo';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, NoticeType, getErrorToastTitle } from '../../utils/notify';
 
 interface OtpScreenProps {
   route: any;
@@ -78,14 +78,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
       showToast('Verified! Securing your 30-day session...', 'success', 'Done Successfully');
     } catch (err: any) {
       const errMsg = err?.message || 'Verification failed. Please check the code and try again.';
-      const title =
-        err?.code === 'MAINTENANCE'
-          ? 'App Under Maintenance'
-          : err?.code === 'RATE_LIMITED'
-          ? 'Wait For Some Time'
-          : err?.code === 'UNAUTHORIZED'
-          ? 'Wrong OTP Code'
-          : 'Verification Failed';
+      const title = getErrorToastTitle(err?.code, 'Verification Failed');
       showToast(errMsg, 'error', title);
     } finally {
       setIsLoading(false);
@@ -112,7 +105,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({ route, navigation }) => {
       }
       setCooldown(30);
     } catch (err: any) {
-      const title = err?.code === 'RATE_LIMITED' ? 'Wait For Some Time' : 'Unable to Resend OTP';
+      const title = getErrorToastTitle(err?.code, 'Unable to Resend OTP');
       showToast(err?.message || 'Failed to resend OTP. Please try again later.', 'error', title);
     } finally {
       setIsLoading(false);

@@ -14,7 +14,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { apiClient } from '../../api/client';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, NoticeType, getErrorToastTitle } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BiometricPromptCard } from '../../components/BiometricPromptCard';
@@ -138,24 +138,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-  const getAuthErrorTitle = (err: any) => {
-    switch (err?.code) {
-      case 'MAINTENANCE':
-        return 'App Under Maintenance';
-      case 'RATE_LIMITED':
-        return 'Wait For Some Time';
-      case 'UNAUTHORIZED':
-        return 'Wrong Credentials';
-      case 'CORS_OR_NETWORK_ERROR':
-      case 'NETWORK_ERROR':
-      case 'TIMEOUT_ERROR':
-        return 'Connection Issue';
-      case 'UNDER_CONSTRUCTION':
-        return 'Under Construction';
-      default:
-        return 'Unable to Sign In';
-    }
-  };
+  const getAuthErrorTitle = (err: any) => getErrorToastTitle(err?.code, 'Unable to Sign In');
 
   const showToast = (msg: string, type: NoticeType = 'success', title?: string) => {
     showNotification(msg, type, title);

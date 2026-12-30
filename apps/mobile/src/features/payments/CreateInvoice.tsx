@@ -6,7 +6,7 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, showApiErrorToast, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -76,7 +76,7 @@ export const CreateInvoice: React.FC<{ navigation: any }> = ({ navigation }) => 
       }, 1200);
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Generation failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Could Not Generate Invoice');
     },
   });
 

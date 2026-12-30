@@ -7,7 +7,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { color as semanticColor } from '../../theme/tokens';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, showApiErrorToast, NoticeType } from '../../utils/notify';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ResponsiveContainer } from '../../components/ResponsiveContainer';
@@ -220,7 +220,7 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
       }, 1200);
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Check-in failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Check-In Failed');
     },
   });
 

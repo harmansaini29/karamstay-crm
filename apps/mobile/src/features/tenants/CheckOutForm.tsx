@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { KeyboardSafeView } from '../../components/KeyboardSafeContainer';
 import { confirmAction } from '../../utils/dialogs';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, showApiErrorToast, NoticeType } from '../../utils/notify';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -121,7 +121,7 @@ export const CheckOutForm: React.FC<{ route: any; navigation: any }> = ({ route,
       }, 1500);
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Checkout failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Checkout Failed');
     },
   });
 

@@ -7,7 +7,7 @@ import { apiClient, parseApiError } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { showNotification, NoticeType } from '../../utils/notify';
+import { showNotification, showApiErrorToast, NoticeType } from '../../utils/notify';
 import { MapPinPicker, MapPinResult } from '../../components/MapPinPicker';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -185,7 +185,7 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
       }, Platform.OS === 'android' ? 600 : 1000);
     },
     onError: (err: any) => {
-      showToast(parseApiError(err).message || 'Submission failed', 'error');
+      showApiErrorToast(parseApiError(err), 'Could Not Save Property');
     },
   });
 

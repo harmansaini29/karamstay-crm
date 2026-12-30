@@ -320,7 +320,7 @@ export const parseApiError = (error: any): ApiError => {
         message:
           rawMessage && !/internal server error/i.test(rawMessage)
             ? rawMessage
-            : 'Something went wrong on our server. Please wait a moment and try again.',
+            : 'Temporary server hiccup — please wait a moment and try again.',
         details: data?.details || data?.detail || null,
       };
     }
@@ -335,7 +335,7 @@ export const parseApiError = (error: any): ApiError => {
   if (error?.code === 'ECONNABORTED' || /timeout/i.test(String(error?.message || ''))) {
     return {
       code: 'TIMEOUT_ERROR',
-      message: 'Request timed out. Please wait a moment and try again.',
+      message: 'This is taking longer than expected. Please check your internet connection and try again.',
       details: null,
     };
   }
@@ -351,21 +351,25 @@ export const parseApiError = (error: any): ApiError => {
       return {
         code: 'CORS_OR_NETWORK_ERROR',
         message:
-          'Local browser (localhost) cannot connect directly to api.karamstay.in due to CORS security. Point EXPO_PUBLIC_API_BASE_URL to http://localhost:8000/api/v1 for local testing, or open https://app.karamstay.in.',
+          'Local browser preview (localhost) cannot reach api.karamstay.in directly. Open https://app.karamstay.in or point local env to http://localhost:8000/api/v1.',
         details: null,
       };
     }
 
     return {
       code: 'NETWORK_ERROR',
-      message: 'Unable to connect to the server. Please check your internet connection and try again.',
+      message: 'KaramStay could not reach the server. Please check your internet connection and try again.',
       details: null,
     };
   }
 
+  const fallbackMsg = String(error?.message || '').trim();
   return {
     code: error?.code || 'UNKNOWN_ERROR',
-    message: error?.message || 'An unexpected error occurred. Please try again.',
+    message:
+      !fallbackMsg || /^network error$/i.test(fallbackMsg)
+        ? 'KaramStay could not reach the server. Please check your internet connection and try again.'
+        : fallbackMsg,
     details: null,
   };
 };
