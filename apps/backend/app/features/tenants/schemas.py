@@ -125,6 +125,20 @@ class TenancyCreate(BaseModel):
     bed_ids: list[int] | None = Field(default=None, min_length=1)
     installment_count: int = Field(default=1, ge=1, le=12)
 
+    @field_validator("start_date", mode="before")
+    @classmethod
+    def parse_start_date(cls, v):
+        if isinstance(v, date):
+            return v
+        if isinstance(v, str):
+            v = v.strip()
+            for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d"):
+                try:
+                    return datetime.strptime(v, fmt).date()
+                except ValueError:
+                    pass
+        return v
+
 
 class TenancyResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)

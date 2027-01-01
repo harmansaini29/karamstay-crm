@@ -159,10 +159,20 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
   const calcDay = parsedDateParts ? parsedDateParts[2] : new Date().getDate();
   const daysInMonth = Math.max(28, new Date(calcYear, calcMonth, 0).getDate());
 
-  const effectiveMonthlyRent = isStaff ? (selectedUnitData?.rent ?? 0) : (parseFloat(rent) || 0);
-  const effectiveDeposit = isStaff ? (selectedUnitData?.deposit ?? 0) : (parseFloat(deposit) || 0);
-  const effectivePaperwork = parseFloat(paperworkFee) || 0;
-  const effectiveToken = Math.max(0, parseFloat(tokenAmount) || 0);
+  const parseAmount = (raw: string | number | undefined, fallback = 0): number => {
+    if (typeof raw === 'number') {
+      return Number.isFinite(raw) ? Math.round(raw * 100) / 100 : fallback;
+    }
+    const cleaned = String(raw ?? '').replace(/,/g, '').trim();
+    if (!cleaned) return fallback;
+    const num = parseFloat(cleaned);
+    return Number.isFinite(num) ? Math.round(num * 100) / 100 : NaN;
+  };
+
+  const effectiveMonthlyRent = isStaff ? parseAmount(selectedUnitData?.rent, 0) : (parseAmount(rent, 0) || 0);
+  const effectiveDeposit = isStaff ? parseAmount(selectedUnitData?.deposit, 0) : (parseAmount(deposit, 0) || 0);
+  const effectivePaperwork = parseAmount(paperworkFee, 0) || 0;
+  const effectiveToken = Math.max(0, parseAmount(tokenAmount, 0) || 0);
 
   const isProrationApplied = prorateFirstMonth && calcDay > 1;
   const billableDays = isProrationApplied ? Math.max(0, daysInMonth - calcDay) : daysInMonth;
@@ -233,16 +243,16 @@ export const CheckInForm: React.FC<{ route: any; navigation: any }> = ({ route, 
     if (!selectedUnitId) newErrors.unit = 'Unit is required';
     if (!startDate) newErrors.startDate = 'Start date is required';
 
-    const rentNum = isStaff ? (selectedUnitData?.rent ?? 0) : parseFloat(rent);
-    if (!isStaff && (isNaN(rentNum) || rentNum < 0)) newErrors.rent = 'Monthly rent must be a positive number';
+    const rentNum = isStaff ? parseAmount(selectedUnitData?.rent, 0) : parseAmount(rent, NaN);
+    if (!isStaff && (isNaN(rentNum) || rentNum < 0)) newErrors.rent = 'Monthly rent must be 0 or a positive number';
 
-    const depositNum = isStaff ? (selectedUnitData?.deposit ?? 0) : parseFloat(deposit);
-    if (!isStaff && (isNaN(depositNum) || depositNum < 0)) newErrors.deposit = 'Deposit must be a positive number';
+    const depositNum = isStaff ? parseAmount(selectedUnitData?.deposit, 0) : parseAmount(deposit, NaN);
+    if (!isStaff && (isNaN(depositNum) || depositNum < 0)) newErrors.deposit = 'Deposit must be 0 or a positive number';
 
-    const paperworkNum = parseFloat(paperworkFee) || 0;
+    const paperworkNum = parseAmount(paperworkFee, 0);
     if (isNaN(paperworkNum) || paperworkNum < 0) newErrors.paperworkFee = 'Paperwork fee must be 0 or a positive number';
 
-    const tokenNum = parseFloat(tokenAmount) || 0;
+    const tokenNum = parseAmount(tokenAmount, 0);
     if (isNaN(tokenNum) || tokenNum < 0) newErrors.tokenAmount = 'Token amount must be 0 or a positive number';
 
     const billDayNum = parseInt(billingDay);

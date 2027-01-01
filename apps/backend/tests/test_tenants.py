@@ -495,3 +495,45 @@ def test_re_onboarding_archived_tenant_phone_restores_cleanly(client, db_session
     assert body["id"] == tenant_id
     assert body["name"] == "Restored Tenant"
     assert body["email"] == "new@example.com"
+
+
+def test_alembic_migrations_cover_all_model_columns() -> None:
+    import ast
+    from pathlib import Path
+
+    from app.db.base import Base
+
+    versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+    mig_tables: dict[str, set[str]] = {}
+    for mig_file in sorted(versions_dir.glob("*.py")):
+        tree = ast.parse(mig_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                if node.func.attr == "create_table" and node.args:
+                    tname = ast.literal_eval(node.args[0])
+                    cols = mig_tables.setdefault(tname, set())
+                    for arg in node.args[1:]:
+                        if (
+                            isinstance(arg, ast.Call)
+                            and isinstance(arg.func, ast.Attribute)
+                            and arg.func.attr == "Column"
+                            and arg.args
+                        ):
+                            cols.add(ast.literal_eval(arg.args[0]))
+                elif node.func.attr == "add_column" and len(node.args) >= 2:
+                    tname = ast.literal_eval(node.args[0])
+                    col_call = node.args[1]
+                    if isinstance(col_call, ast.Call) and col_call.args:
+                        mig_tables.setdefault(tname, set()).add(ast.literal_eval(col_call.args[0]))
+
+    missing: list[str] = []
+    ignored = {"id", "created_at", "updated_at", "deleted_at", "created_by_id", "updated_by_id"}
+    for table_name, table in sorted(Base.metadata.tables.items()):
+        if table_name not in mig_tables:
+            missing.append(f"table {table_name}")
+            continue
+        for col in table.columns:
+            if col.name not in ignored and col.name not in mig_tables[table_name]:
+                missing.append(f"{table_name}.{col.name}")
+
+    assert missing == []

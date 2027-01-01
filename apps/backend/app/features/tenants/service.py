@@ -310,7 +310,14 @@ class TenantService:
             updated_by_id=current_user.id,
         )
         self.repository.add_tenancy(tenancy)
-        self.db.flush()
+        try:
+            self.db.flush()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This unit or bed already has an active tenancy.",
+            ) from exc
 
         from app.features.payments.smart_collect import assign_virtual_account_to_tenancy
 
@@ -490,7 +497,14 @@ class TenantService:
             entity_id=tenancy.id,
             metadata={"tenant_id": tenant.id, "unit_id": unit.id, "bed_ids": payload.bed_ids},
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Could not complete check-in due to an active tenancy or conflicting record.",
+            ) from exc
         self.db.refresh(tenancy)
         return tenancy
 
