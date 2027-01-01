@@ -224,3 +224,59 @@ def test_bed_generation_room_types_are_correct() -> None:
     assert by_no["Bed MB 1"]["room_type"] == "MASTER_BED"
     assert by_no["Bed CB 1"]["room_type"] == "COMMON_BED"
     assert by_no["Bed H 1"]["room_type"]  == "HALL"
+
+
+def test_unit_floor_accepts_human_labels_and_blank() -> None:
+    """Labels like '3rd Floor', 'Ground', and '' coerce cleanly to int | None."""
+    from app.features.properties.schemas import UnitUpdate
+
+    p1 = UnitCreate(unit_no="501", unit_type="room", floor="3rd Floor", master_bed_capacity=1)
+    p2 = UnitCreate(unit_no="502", unit_type="room", floor="Ground", master_bed_capacity=1)
+    p3 = UnitCreate(unit_no="503", unit_type="room", floor="", master_bed_capacity=1)
+    u1 = UnitUpdate(floor="Floor 2")
+
+    assert p1.floor == 3
+    assert p2.floor == 0
+    assert p3.floor is None
+    assert u1.floor == 2
+
+
+def test_duplicate_unit_returns_409_and_soft_deleted_unit_restores(client, db_session) -> None:
+    """Duplicate active unit returns 409 Conflict; soft-deleted matching unit restores cleanly."""
+    from tests.factories import auth_headers, create_user
+
+    create_user(db_session, role_name="owner", email="unitowner@example.com")
+    headers = auth_headers(client, email="unitowner@example.com")
+
+    prop_res = client.post(
+        "/api/v1/properties",
+        headers=headers,
+        json={"name": "Cors Test Residency", "address": "MG Road 123", "property_type": "pg"},
+    )
+    assert prop_res.status_code == 201
+    prop_id = prop_res.json()["id"]
+
+    unit_payload = {
+        "unit_no": "302",
+        "unit_type": "room",
+        "building": "Block A",
+        "floor": "3rd Floor",
+        "rent": 8000,
+        "deposit": 16000,
+        "master_bed_capacity": 2,
+    }
+    first = client.post(f"/api/v1/properties/{prop_id}/units", headers=headers, json=unit_payload)
+    assert first.status_code == 201
+    unit_id = first.json()["id"]
+    assert first.json()["floor"] == 3
+
+    dup = client.post(f"/api/v1/properties/{prop_id}/units", headers=headers, json=unit_payload)
+    assert dup.status_code == 409
+
+    deleted = client.delete(f"/api/v1/units/{unit_id}", headers=headers)
+    assert deleted.status_code == 204
+
+    restored = client.post(f"/api/v1/properties/{prop_id}/units", headers=headers, json=unit_payload)
+    assert restored.status_code == 201
+    assert restored.json()["id"] == unit_id
+    assert len(restored.json()["beds"]) == 2

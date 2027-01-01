@@ -63,7 +63,7 @@ export const UnitForm: React.FC<UnitFormProps> = ({ route, navigation }) => {
       setUnitNo(unit.unit_no);
       setUnitType(unit.unit_type);
       setBuilding(unit.building || '');
-      setFloor(unit.floor || '');
+      setFloor(unit.floor !== null && unit.floor !== undefined ? String(unit.floor) : '');
       setRent(String(unit.rent));
       setDeposit(String(unit.deposit));
       // Distribute legacy unit.capacity into masterBedCapacity for display.
@@ -127,17 +127,43 @@ export const UnitForm: React.FC<UnitFormProps> = ({ route, navigation }) => {
     },
   });
 
+  const parseFloorInput = (raw: string): { value: number | null; valid: boolean } => {
+    const trimmed = String(raw ?? '').trim();
+    if (!trimmed) return { value: null, valid: true };
+    const lower = trimmed.toLowerCase();
+    if (lower === 'g' || lower === 'gf' || lower === 'ground' || lower === 'ground floor') {
+      return { value: 0, valid: true };
+    }
+    if (lower === 'b' || lower === 'basement') {
+      return { value: -1, valid: true };
+    }
+    const match = lower.match(/^(?:(-?\d+)(?:\s*(?:st|nd|rd|th))?(?:\s*floor)?|floor\s*(-?\d+))$/);
+    if (!match) return { value: null, valid: false };
+    const numStr = match[1] ?? match[2];
+    const parsed = parseInt(numStr, 10);
+    return Number.isNaN(parsed) ? { value: null, valid: false } : { value: parsed, valid: true };
+  };
+
   const handleSubmit = () => {
     const newErrors: { [key: string]: string } = {};
-    if (!unitNo || unitNo.length < 1 || unitNo.length > 40) {
+    const trimmedUnitNo = unitNo.trim();
+    const trimmedUnitType = unitType.trim();
+    const parsedFloor = parseFloorInput(String(floor ?? ''));
+
+    if (!trimmedUnitNo || trimmedUnitNo.length < 1 || trimmedUnitNo.length > 40) {
       newErrors.unitNo = 'Unit number is required (max 40 chars)';
     }
-    if (!unitType || unitType.length < 2 || unitType.length > 20) {
+    if (!trimmedUnitType || trimmedUnitType.length < 2 || trimmedUnitType.length > 20) {
       newErrors.unitType = 'Unit type is required (2-20 chars)';
     }
+    if (!parsedFloor.valid) {
+      newErrors.floor = "Enter a floor number (e.g. 0, 1, 3 or 'Ground')";
+    }
 
-    const rentNum = parseFloat(rent) || 0;
-    const depositNum = parseFloat(deposit) || 0;
+    const rentNum = parseFloat(String(rent).replace(/,/g, '').trim()) || 0;
+    const depositNum = parseFloat(String(deposit).replace(/,/g, '').trim()) || 0;
+    if (rentNum < 0) newErrors.rent = 'Rent cannot be negative';
+    if (depositNum < 0) newErrors.deposit = 'Deposit cannot be negative';
 
     const mbNum = parseInt(masterBedCapacity, 10);
     const cbNum = parseInt(commonBedCapacity, 10);
@@ -160,10 +186,10 @@ export const UnitForm: React.FC<UnitFormProps> = ({ route, navigation }) => {
 
     setErrors({});
     const payload: any = {
-      unit_no: unitNo.trim(),
-      unit_type: unitType.trim(),
+      unit_no: trimmedUnitNo,
+      unit_type: trimmedUnitType,
       building: building.trim() || null,
-      floor: floor.trim() || null,
+      floor: parsedFloor.value,
       rent: rentNum,
       deposit: depositNum,
       master_bed_capacity: mbNum,
@@ -239,8 +265,9 @@ export const UnitForm: React.FC<UnitFormProps> = ({ route, navigation }) => {
             label="Floor"
             value={floor}
             onChangeText={setFloor}
-            placeholder="e.g. 3rd Floor"
+            placeholder="e.g. 0, 1, 3 or Ground"
             style={{ width: '48%' }}
+            error={errors.floor}
           />
         </View>
 

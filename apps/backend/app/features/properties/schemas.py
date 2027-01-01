@@ -1,6 +1,45 @@
+import re
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _clean_optional_str(value: object) -> object:
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned if cleaned else None
+    return value
+
+
+def _parse_floor_value(value: object) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Floor must be a whole number (e.g. 0 for Ground, 1, 2, 3)")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if value.is_integer():
+            return int(value)
+        raise ValueError("Floor must be a whole number")
+    if isinstance(value, str):
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        lowered = cleaned.lower()
+        if lowered in {"g", "gf", "ground", "ground floor"}:
+            return 0
+        if lowered in {"b", "basement"}:
+            return -1
+        match = re.fullmatch(
+            r"(?:(-?\d+)(?:\s*(?:st|nd|rd|th))?(?:\s*floor)?|floor\s*(-?\d+))",
+            lowered,
+        )
+        if match:
+            num_str = match.group(1) if match.group(1) is not None else match.group(2)
+            return int(num_str)
+        raise ValueError("Floor must be a number or label like 'Ground' or '3rd Floor'")
+    raise ValueError("Floor must be a whole number")
 
 
 class BankAccountResponse(BaseModel):
@@ -26,6 +65,11 @@ class PropertyCreate(BaseModel):
     pincode: str | None = Field(default=None, max_length=16)
     payment_upi_id: str | None = Field(default=None, max_length=120)
     bank_account_key: str | None = Field(default="hdfc_1", max_length=32)
+
+    @field_validator("city", "state", "pincode", "payment_upi_id", mode="before")
+    @classmethod
+    def normalize_optional_strings(cls, v: object) -> object:
+        return _clean_optional_str(v)
 
     @field_validator("bank_account_key")
     @classmethod
@@ -53,6 +97,11 @@ class PropertyUpdate(BaseModel):
     payment_upi_id: str | None = Field(default=None, max_length=120)
     bank_account_key: str | None = Field(default=None, max_length=32)
     is_active: bool | None = None
+
+    @field_validator("city", "state", "pincode", "payment_upi_id", mode="before")
+    @classmethod
+    def normalize_optional_strings(cls, v: object) -> object:
+        return _clean_optional_str(v)
 
     @field_validator("bank_account_key")
     @classmethod
@@ -104,6 +153,16 @@ class UnitCreate(BaseModel):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
 
+    @field_validator("building", "notes", mode="before")
+    @classmethod
+    def normalize_optional_strings(cls, v: object) -> object:
+        return _clean_optional_str(v)
+
+    @field_validator("floor", mode="before")
+    @classmethod
+    def parse_floor(cls, v: object) -> int | None:
+        return _parse_floor_value(v)
+
     # ── Tiered bed-block capacities ───────────────────────────────────────────
     # Each field defaults to 0. Consumers that sent the legacy `capacity` int
     # are handled: the validator derives capacity = MB + CB + H automatically,
@@ -140,6 +199,16 @@ class UnitUpdate(BaseModel):
     notes: str | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @field_validator("building", "notes", mode="before")
+    @classmethod
+    def normalize_optional_strings(cls, v: object) -> object:
+        return _clean_optional_str(v)
+
+    @field_validator("floor", mode="before")
+    @classmethod
+    def parse_floor(cls, v: object) -> int | None:
+        return _parse_floor_value(v)
 
 
 class BedResponse(BaseModel):

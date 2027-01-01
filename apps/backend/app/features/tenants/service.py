@@ -179,7 +179,14 @@ class TenantService:
                     status="unread",
                 )
             )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A tenant or account with this phone number or email already exists.",
+            ) from exc
         self.db.refresh(tenant)
         return tenant
 
@@ -224,7 +231,14 @@ class TenantService:
             entity_id=tenant.id,
             metadata=update_data,
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A tenant or account with this phone number or email already exists.",
+            ) from exc
         self.db.refresh(tenant)
         return tenant
 

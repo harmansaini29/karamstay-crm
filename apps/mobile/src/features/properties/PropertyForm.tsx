@@ -192,14 +192,22 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
   const handleSubmit = () => {
     // Client-side validations matching API constraints
     const newErrors: { [key: string]: string } = {};
-    if (!name || name.length < 2 || name.length > 120) {
+    const trimmedName = name.trim();
+    const trimmedAddress = address.trim();
+    const trimmedType = propertyType.trim();
+    const trimmedPincode = pincode.trim();
+
+    if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 120) {
       newErrors.name = 'Name must be between 2 and 120 characters';
     }
-    if (!address || address.length < 5) {
+    if (!trimmedAddress || trimmedAddress.length < 5) {
       newErrors.address = 'Address must be at least 5 characters';
     }
-    if (!propertyType || propertyType.length < 2 || propertyType.length > 40) {
+    if (!trimmedType || trimmedType.length < 2 || trimmedType.length > 40) {
       newErrors.propertyType = 'Property type must be between 2 and 40 characters';
+    }
+    if (trimmedPincode.length > 16) {
+      newErrors.pincode = 'Pincode must be 16 characters or fewer';
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -210,12 +218,12 @@ export const PropertyForm: React.FC<PropertyFormProps> = ({ route, navigation })
 
     setErrors({});
     const payload: any = {
-      name: name.trim(),
-      address: address.trim(),
-      property_type: propertyType.trim(),
+      name: trimmedName,
+      address: trimmedAddress,
+      property_type: trimmedType,
       city: city.trim() || null,
       state: state.trim() || null,
-      pincode: pincode.trim() || null,
+      pincode: trimmedPincode || null,
       bank_account_key: bankAccountKey,
       // Explicitly coerce to number or null — Android Hermes can pass state
       // variables as string "null" if they were initialised from route.params

@@ -89,13 +89,17 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
 
   const handleSubmit = () => {
     const newErrors: { [key: string]: string } = {};
-    if (!name || name.length < 2 || name.length > 120) {
+    const trimmedName = name.trim();
+    const cleanPhone = phone.trim().replace(/[\s\-\(\)]/g, '');
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 120) {
       newErrors.name = 'Name must be between 2 and 120 characters';
     }
-    if (!phone || phone.length < 8 || phone.length > 32) {
-      newErrors.phone = 'Phone number is required (8-32 characters)';
+    if (!cleanPhone || cleanPhone.length < 8 || cleanPhone.length > 32) {
+      newErrors.phone = 'Phone number is required (8-32 digits)';
     }
-    if (email && !/\S+@\S+\.\S+/.test(email)) {
+    if (trimmedEmail && !/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
       newErrors.email = 'Invalid email address';
     }
 
@@ -119,12 +123,10 @@ export const TenantForm: React.FC<TenantFormProps> = ({ route, navigation }) => 
       }
     }
 
-    const cleanPhone = phone.trim().replace(/[\s\-\(\)]/g, '');
-
     const payload: any = {
-      name: name.trim(),
+      name: trimmedName,
       phone: cleanPhone,
-      email: email.trim() || null,
+      email: trimmedEmail || null,
       date_of_birth: formattedDob,
       occupation: occupation.trim() || null,
       emergency_contact_name: emergencyName.trim() || null,

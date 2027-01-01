@@ -1,4 +1,6 @@
 from fastapi import HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import AuditLogService
@@ -61,7 +63,14 @@ class PropertyService:
             updated_by_id=current_user.id,
         )
         self.repository.add_property(property)
-        self.db.flush()
+        try:
+            self.db.flush()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Could not create property due to conflicting details.",
+            ) from exc
         # Ensure ID-specific in-code mapping if registered by numeric ID
         id_configured = get_configured_upi_for_property(
             property_name=property.name,
@@ -76,7 +85,14 @@ class PropertyService:
             entity_type="property",
             entity_id=property.id,
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Could not create property due to conflicting details.",
+            ) from exc
         self.db.refresh(property)
         return property
 
@@ -154,46 +170,108 @@ class PropertyService:
 
     def create_unit(self, property_id: int, payload: UnitCreate, current_user: User) -> Unit:
         self.get_property_for_user(property_id, current_user)
-        unit = Unit(
-            property_id=property_id,
-            building=payload.building,
-            floor=payload.floor,
-            unit_no=payload.unit_no,
-            unit_type=payload.unit_type,
-            rent=payload.rent,
-            deposit=payload.deposit,
-            capacity=payload.capacity,  # derived = MB + CB + H by schema validator
-            notes=payload.notes,
-            latitude=payload.latitude,
-            longitude=payload.longitude,
-            created_by_id=current_user.id,
-            updated_by_id=current_user.id,
-        )
-        self.repository.add_unit(unit)
-        self.db.flush()  # unit.id is now available
+        location_filters = [
+            Unit.property_id == property_id,
+            Unit.building.is_(None) if payload.building is None else Unit.building == payload.building,
+            Unit.floor.is_(None) if payload.floor is None else Unit.floor == payload.floor,
+            Unit.unit_no == payload.unit_no,
+        ]
+        existing_unit = self.db.scalar(select(Unit).where(*location_filters))
+        if existing_unit is not None and existing_unit.deleted_at is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Unit '{payload.unit_no}' already exists in this property on this building/floor.",
+            )
 
-        # ── Deterministic bed generation ─────────────────────────────────────
-        # Each block is processed independently; capacity=0 → block skipped.
         bed_blocks = [
             (payload.master_bed_capacity, "MB", "MASTER_BED"),
             (payload.common_bed_capacity, "CB", "COMMON_BED"),
             (payload.hall_capacity,       "H",  "HALL"),
         ]
-        beds_to_add: list[Bed] = []
-        for block_capacity, code, room_type in bed_blocks:
-            for i in range(1, block_capacity + 1):
-                beds_to_add.append(
-                    Bed(
-                        unit_id=unit.id,
-                        bed_no=f"Bed {code} {i}",
-                        status="vacant",
-                        room_type=room_type,
-                        created_by_id=current_user.id,
-                        updated_by_id=current_user.id,
+        desired_beds = [
+            (f"Bed {code} {i}", room_type)
+            for block_capacity, code, room_type in bed_blocks
+            for i in range(1, block_capacity + 1)
+        ]
+
+        if existing_unit is not None:
+            unit = existing_unit
+            unit.deleted_at = None
+            unit.unit_type = payload.unit_type
+            unit.rent = payload.rent
+            unit.deposit = payload.deposit
+            unit.status = "vacant"
+            unit.capacity = payload.capacity
+            unit.notes = payload.notes
+            unit.latitude = payload.latitude
+            unit.longitude = payload.longitude
+            unit.updated_by_id = current_user.id
+
+            existing_beds = {
+                b.bed_no: b
+                for b in self.db.scalars(select(Bed).where(Bed.unit_id == unit.id)).all()
+            }
+            desired_names = {name for name, _ in desired_beds}
+            for bed_no, room_type in desired_beds:
+                if bed_no in existing_beds:
+                    b = existing_beds[bed_no]
+                    b.deleted_at = None
+                    b.status = "vacant"
+                    b.room_type = room_type
+                    b.updated_by_id = current_user.id
+                else:
+                    self.db.add(
+                        Bed(
+                            unit_id=unit.id,
+                            bed_no=bed_no,
+                            status="vacant",
+                            room_type=room_type,
+                            created_by_id=current_user.id,
+                            updated_by_id=current_user.id,
+                        )
                     )
+            for bed_no, old_bed in existing_beds.items():
+                if bed_no not in desired_names and old_bed.deleted_at is None:
+                    old_bed.deleted_at = utc_now()
+                    old_bed.updated_by_id = current_user.id
+        else:
+            unit = Unit(
+                property_id=property_id,
+                building=payload.building,
+                floor=payload.floor,
+                unit_no=payload.unit_no,
+                unit_type=payload.unit_type,
+                rent=payload.rent,
+                deposit=payload.deposit,
+                capacity=payload.capacity,  # derived = MB + CB + H by schema validator
+                notes=payload.notes,
+                latitude=payload.latitude,
+                longitude=payload.longitude,
+                created_by_id=current_user.id,
+                updated_by_id=current_user.id,
+            )
+            self.repository.add_unit(unit)
+            try:
+                self.db.flush()  # unit.id is now available
+            except IntegrityError as exc:
+                self.db.rollback()
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A unit with this building, floor, and unit number already exists in this property.",
+                ) from exc
+
+            beds_to_add = [
+                Bed(
+                    unit_id=unit.id,
+                    bed_no=bed_no,
+                    status="vacant",
+                    room_type=room_type,
+                    created_by_id=current_user.id,
+                    updated_by_id=current_user.id,
                 )
-        self.db.add_all(beds_to_add)
-        # ─────────────────────────────────────────────────────────────────────
+                for bed_no, room_type in desired_beds
+            ]
+            self.db.add_all(beds_to_add)
 
         self.audit.record(
             user_id=current_user.id,
@@ -201,7 +279,14 @@ class PropertyService:
             entity_type="unit",
             entity_id=unit.id,
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A unit with this building, floor, and unit number already exists in this property.",
+            ) from exc
         return self.get_unit_for_user(unit.id, current_user)
 
 
@@ -225,7 +310,14 @@ class PropertyService:
             entity_id=unit.id,
             metadata=update_data,
         )
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as exc:
+            self.db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A unit with this building, floor, and unit number already exists in this property.",
+            ) from exc
         self.db.refresh(unit)
         return unit
 

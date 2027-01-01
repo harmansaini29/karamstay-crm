@@ -13,7 +13,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import request_id_middleware
+from app.core.middleware import RequestIdMiddleware, UnhandledExceptionMiddleware
 from app.core.rate_limit import install_rate_limiting
 from app.core.scheduler import start_scheduler, stop_scheduler
 from app.db.session import SessionLocal
@@ -50,9 +50,10 @@ def create_app() -> FastAPI:
         redoc_url=None if is_prod else "/redoc",
         openapi_url=None if is_prod else "/openapi.json",
     )
-    app.middleware("http")(request_id_middleware)
     install_error_handlers(app)
     install_rate_limiting(app)
+    app.add_middleware(UnhandledExceptionMiddleware)
+    app.add_middleware(RequestIdMiddleware)
 
     cors_origins = [str(origin).rstrip("/") for origin in settings.backend_cors_origins]
     if not is_prod:
